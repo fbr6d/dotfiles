@@ -1,1 +1,2 @@
 - [하조꾸 판매 링크](hajokku-store-link.md) — 스마트스토어 smartstore.naver.com/hajokku (리틀리에서 변경)
+- [하조꾸 새 발송 방식](hajokku-new-process.md) — 지금 하조꾸 관리는 구식으로 그대로 두고, 커머스API+알림톡+다운로드 링크 방식을 따로 설계
