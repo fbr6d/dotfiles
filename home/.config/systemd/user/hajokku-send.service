@@ -1,0 +1,16 @@
+[Unit]
+Description=하조꾸 새 발송 서버 (커머스API 주문 확인 + 다운로드 링크, 127.0.0.1:8788 /hajokku-d)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Projects/hajokku/_agents/운영/프로그램/10_새발송
+ExecStart=%h/Projects/hajokku/_agents/운영/프로그램/10_새발송/.venv/bin/python -B hj_send.py serve
+Restart=on-failure
+RestartSec=30
+UMask=0077
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target
