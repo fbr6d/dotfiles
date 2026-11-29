@@ -107,7 +107,7 @@ user_pref("extensions.webextensions.uuids", "{\"formautofill@mozilla.org\":\"95b
 user_pref("font.name.serif.x-western", "sans-serif");
 user_pref("gecko.handlerService.defaultHandlersVersion", 1);
 user_pref("identity.fxaccounts.account.device.name", "leejaeik- Zen (arch-macbook)");
-user_pref("idle.lastDailyNotification", 1795875554);
+user_pref("idle.lastDailyNotification", 1795961954);
 user_pref("intl.locale.requested", "ko,en-US");
 user_pref("media.gmp-gmpopenh264.abi", "x86_64-gcc3");
 user_pref("media.gmp-gmpopenh264.hashValue", "f5246bf14d038adf4ce0c4360262ab722bc3de4220f047c3d542b4c564074b4877dc8659e3125c5171c749e7ce93f20cc63777eb5e1539e960670cbc5f30ac85");
@@ -149,9 +149,9 @@ user_pref("privacy.bounceTrackingProtection.hasMigratedUserActivationData", true
 user_pref("privacy.clearOnShutdown_v2.formdata", true);
 user_pref("privacy.globalprivacycontrol.was_ever_enabled", true);
 user_pref("privacy.purge_trackers.date_in_cookie_database", "0");
-user_pref("privacy.purge_trackers.last_purge", "1795875554858");
+user_pref("privacy.purge_trackers.last_purge", "1795961955266");
 user_pref("privacy.sanitize.clearOnShutdown.hasMigratedToNewPrefs3", true);
-user_pref("privacy.sanitize.pending", "[{\"id\":\"newtab-container\",\"itemsToClear\":[],\"options\":{}}]");
+user_pref("privacy.sanitize.pending", "[]");
 user_pref("privacy.trackingprotection.allow_list.hasMigratedCategoryPrefs", true);
 user_pref("privacy.trackingprotection.allow_list.hasUserInteractedWithETPSettings", true);
 user_pref("services.settings.base_attachments_url", "https://firefox.settings.services.mozilla.com/v2|https://firefox-settings-attachments.cdn.mozilla.net/");
