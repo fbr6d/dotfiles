@@ -1,0 +1,16 @@
+[Unit]
+Description=하조꾸 톡톡 주문 접수 및 비공개 리모컨
+After=network.target hajokku-send.service
+Wants=hajokku-send.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Projects/hajokku/_agents/운영/프로그램/08_톡톡자동화
+ExecStart=%h/Projects/hajokku/_agents/운영/프로그램/08_톡톡자동화/.venv-talk/bin/python -B talk_remote_server.py
+UMask=0077
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
