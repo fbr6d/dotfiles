@@ -2,7 +2,7 @@
 Type=Application
 Name=Wine Installer
 MimeType=application/microsoftpatch;
-Exec=env "WINEPREFIX=/home/leejaeik/Games/vocaloid" wine start /ProgIDOpen "Msi.Patch" %f
+Exec=env "WINEPREFIX=/home/leejaeik/.hermes/profiles/miku/cache/scratch/miku-wine-probe.3Fdm73lb/pfx-headless" wine start /ProgIDOpen "Msi.Patch" %f
 NoDisplay=true
 StartupNotify=true
 Icon=D23E_msiexec.0
