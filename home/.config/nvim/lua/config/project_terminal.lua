@@ -21,9 +21,10 @@ function M.open()
 end
 
 -- nvim always runs maximized: maximize this kitty's Hyprland window at start
--- (only when it is the focused window and not maximized / fullscreen yet)
+-- RustQuest의 설명 창을 쓸 때는 75:25 배치를 위해 최대화하지 않아요.
+-- 그 밖에는 포커스된 자기 창이 아직 최대화되지 않았을 때만 적용해요.
 local pid = tonumber(vim.env.KITTY_PID)
-if pid and #vim.api.nvim_list_uis() > 0 then
+if pid and not vim.env.RQ_PDF_VIEWER and #vim.api.nvim_list_uis() > 0 then
   vim.system({ "hyprctl", "-j", "activewindow" }, { text = true }, function(r)
     local ok, win = pcall(vim.json.decode, r.stdout or "")
     if ok and type(win) == "table" and win.pid == pid and win.fullscreen == 0 then
