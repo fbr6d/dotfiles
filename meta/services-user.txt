@@ -1,5 +1,6 @@
 app-dev.lizardbyte.app.Sunshine.service
 hajokku-send.service
+hajokku-talk.service
 hermes-gateway.service
 homebridge.service
 miku-ksat-chart.service
