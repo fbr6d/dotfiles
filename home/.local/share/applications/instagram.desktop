@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Instagram
+GenericName=인스타그램
+Comment=Instagram (instagram.com) in a Chromium app window; stays signed in through Chromium's profile
+Exec=chromium --ozone-platform=wayland --app=https://www.instagram.com/
+Icon=/home/leejaeik/.local/share/icons/instagram.png
+Type=Application
+Categories=Network;
+Keywords=insta;ig;인스타;
