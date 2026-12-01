@@ -1,5 +1,5 @@
 {
+  "theme": "dark",
   "switchModelsOnFlag": true,
-  "inputNeededNotifEnabled": true,
-  "theme": "dark"
+  "inputNeededNotifEnabled": true
 }
