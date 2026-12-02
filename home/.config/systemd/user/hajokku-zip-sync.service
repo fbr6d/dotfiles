@@ -1,0 +1,7 @@
+[Unit]
+Description=하조꾸 원본 배포파일 → 라떼판다 동기화
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/hajokku-zip-sync

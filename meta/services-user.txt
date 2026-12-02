@@ -1,6 +1,5 @@
+hajokku-zip-sync.path
 app-dev.lizardbyte.app.Sunshine.service
-hajokku-send.service
-hajokku-talk.service
 hermes-gateway.service
 homebridge.service
 miku-ksat-chart.service
@@ -15,6 +14,7 @@ p11-kit-server.socket
 pipewire-pulse.socket
 pipewire.socket
 dotfiles-backup-prompt.timer
+hajokku-zip-sync.timer
 ksat-review-auth-keepfresh.timer
 miku-calendar-cache.timer
 miku-hourly.timer

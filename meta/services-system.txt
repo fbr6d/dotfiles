@@ -1,7 +1,6 @@
 cups.path
 avahi-daemon.service
 bluetooth.service
-cloudflared.service
 cups.service
 getty@.service
 greetd.service

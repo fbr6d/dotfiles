@@ -1,0 +1,9 @@
+[Unit]
+Description=하조꾸 원본 배포파일 변경 감시
+
+[Path]
+PathChanged=%h/Projects/hajokku/원본 배포파일
+Unit=hajokku-zip-sync.service
+
+[Install]
+WantedBy=default.target

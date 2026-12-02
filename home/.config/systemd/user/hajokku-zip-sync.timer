@@ -1,0 +1,11 @@
+[Unit]
+Description=하조꾸 원본 배포파일 동기화 (30분마다 + PC 켤 때 놓친 것 보충)
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=30min
+Persistent=true
+Unit=hajokku-zip-sync.service
+
+[Install]
+WantedBy=timers.target

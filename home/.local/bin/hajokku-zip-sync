@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# 하조꾸 원본 배포파일(PC) → 라떼판다(hajokku-server) 자동 동기화 (2026-12-02 마스터 요청)
+# - 새·바뀐 ZIP은 --delay-updates로 다 받은 뒤 한 번에 바꿔 끼운다(반쯤 복사된 파일 노출 없음).
+# - PC에 없는 ZIP은 라떼판다에서 지우되, 라떼판다 상품 연결(config.json)·무료 다운로드(hj_send.py)에 쓰이는 파일은 남긴다.
+# - 결과는 아이폰 Bark(스마트스토어 아이콘)로 알린다. 바뀐 게 없으면 조용히 끝낸다.
+set -euo pipefail
+SRC="$HOME/Projects/hajokku/원본 배포파일/"
+HOST=hajokku@hajokku-server
+DST="Projects/hajokku/원본 배포파일/"
+SSH=(ssh -o BatchMode=yes -o ConnectTimeout=15)
+ICON='https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/a7/12/f0/a712f090-8827-551a-7898-321a7bb65e77/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg'
+
+push() { BARK_ICON="$ICON" BARK_GROUP=hajokku "$HOME/.local/bin/bark-notify" "$1" "하조꾸 · ZIP 동기화" >/dev/null 2>&1 || true; }
+
+sleep "${HAJOKKU_SYNC_DELAY:-20}"   # 복사 중인 파일이 끝날 시간을 준다
+
+changed=$(rsync -a --delay-updates --itemize-changes --exclude='.*' --exclude='*.part' --exclude='*.tmp' \
+  -e "${SSH[*]}" "$SRC" "$HOST:$DST" | awk '/^<f/{sub(/^[^ ]+ /,""); print}')
+
+pc_list=$(cd "$SRC" && find . -maxdepth 1 -type f -name '*.zip' -printf '%f\n')
+removed=$(printf '%s\n' "$pc_list" | "${SSH[@]}" "$HOST" 'python3 ~/.local/bin/hajokku-zip-prune.py')
+
+msg=""
+[ -n "$changed" ] && msg+="라떼판다로 옮김: $(echo "$changed" | paste -sd, | sed 's/,/, /g')"$'\n'
+dels=$(echo "$removed" | sed -n 's/^DEL //p' | paste -sd, | sed 's/,/, /g')
+keeps=$(echo "$removed" | sed -n 's/^KEEP //p' | paste -sd, | sed 's/,/, /g')
+[ -n "$dels" ] && msg+="라떼판다에서 지움: $dels"$'\n'
+[ -n "$keeps" ] && msg+="PC엔 없지만 상품 연결에 쓰여서 남김: $keeps (새 파일로 연결을 바꾸면 다음 동기화 때 지워져요)"$'\n'
+echo "${msg:-바뀐 것 없음}"
+[ -n "$msg" ] && [ "${HAJOKKU_SYNC_QUIET:-}" != 1 ] && push "$msg"
+exit 0
