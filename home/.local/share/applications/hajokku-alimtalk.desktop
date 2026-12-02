@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=하조꾸 알림톡 설정
-Comment=솔라피 API 키 입력, 연결 확인, 내 번호로 시험 발송
-Exec=/usr/bin/python3 -B /home/leejaeik/Projects/hajokku/_agents/운영/프로그램/10_새발송/solapi_setup.py
-Icon=/home/leejaeik/Projects/hajokku/_agents/운영/인스타/프로필/프로필_A_하조꾸.png
-Terminal=false
-Categories=Office;

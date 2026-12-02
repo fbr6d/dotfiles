@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=하조꾸 발송 관리
-Comment=새 발송 서버 관리 리모컨
-Exec=/usr/bin/python3 -B /home/leejaeik/Projects/hajokku/_agents/운영/프로그램/10_새발송/hj_send_gui.py
-Icon=/home/leejaeik/Projects/hajokku/_agents/운영/인스타/프로필/프로필_A_하조꾸.png
-Terminal=false
-Categories=Office;

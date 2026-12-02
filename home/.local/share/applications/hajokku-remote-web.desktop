@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=하조꾸 리모컨
+Comment=하조꾸 톡톡 대기열·링크·상품·서버 관리 (웹, Tailscale 전용)
+Exec=chromium --ozone-platform=wayland --app=https://hajokku-server.tail39fcd3.ts.net:8443/
+Icon=/home/leejaeik/.local/share/icons/hajokku-remote.png
+Terminal=false
+Categories=Office;
+StartupWMClass=hajokku-server.tail39fcd3.ts.net__-Default

@@ -3,16 +3,28 @@
 
 Hermes는 실행 도중 OAuth access token(8시간)이 만료되면 새로 받지 않고 401로 실패한다.
 그래서 30분마다(systemd 사용자 타이머 ksat-review-auth-keepfresh.timer) 남은 시간을 보고,
-2시간 미만이면 `hermes -p ksat-review auth refresh anthropic` 으로 미리 새 열쇠를 받는다.
-실패하면 마스터에게 DM. 토큰 값은 절대 출력하지 않는다.
+2시간 미만이면 미리 새 열쇠를 받는다. 실패하면 마스터에게 DM. 토큰 값은 절대 출력하지 않는다.
+
+2026-12-02 수정: 12-01 계정 교체 뒤 ksat-review 자기 auth.json의 anthropic 목록이 비어
+Hermes가 전역 ~/.hermes/auth.json 열쇠를 대신 쓰는데(read_credential_pool의 전역 대체),
+이 스크립트는 자기 목록 [0]만 읽어 'list index out of range'로 30분마다 실패 DM을 보냈다.
+이제 Hermes와 같은 규칙으로 실제 쓰는 열쇠를 고른다:
+  - 프로필 목록에 항목이 있으면 프로필 열쇠 → `hermes -p ksat-review auth refresh anthropic`
+  - 비어 있으면 전역 열쇠 → 주인인 기본 프로필(HERMES_HOME=~/.hermes)로 `hermes auth refresh anthropic`
+    (전역 열쇠를 -p ksat-review로 갱신하면 프로필에 사본이 생겨 서로 열쇠를 무효화할 수 있다)
+같은 실패 DM은 상태가 바뀔 때만 1번 보낸다(30분마다 반복 금지).
 """
 import json, os, subprocess, sys, time
 from pathlib import Path
 
-AUTH = Path.home() / ".hermes/profiles/ksat-review/auth.json"
-LOG = Path.home() / ".local/share/miku/ksat-review-auth-keepfresh.log"
+HOME = Path.home()
+PROFILE_AUTH = HOME / ".hermes/profiles/ksat-review/auth.json"
+GLOBAL_AUTH = HOME / ".hermes/auth.json"
+HERMES = HOME / ".hermes/hermes-agent/.hermes/bin/hermes"
+LOG = HOME / ".local/share/miku/ksat-review-auth-keepfresh.log"
+STATE = HOME / ".local/share/miku/ksat-review-auth-keepfresh.state"
 THRESHOLD_S = 2 * 3600
-DM = Path.home() / ".hermes/profiles/miku/scripts/notify_dm.py"
+DM = HOME / ".hermes/profiles/miku/scripts/notify_dm.py"
 
 
 def log(msg):
@@ -21,40 +33,73 @@ def log(msg):
         f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
 
 
-def expiry():
-    d = json.loads(AUTH.read_text(encoding="utf-8"))
-    ent = d["credential_pool"]["anthropic"][0]
-    return ent.get("expires_at_ms", 0) / 1000
+def _entries(path):
+    d = json.loads(path.read_text(encoding="utf-8"))
+    ents = (d.get("credential_pool") or {}).get("anthropic")
+    return ents if isinstance(ents, list) else []
 
 
-def dm(text):
+def source():
+    """(이름, 만료 시각 epoch초, 갱신 명령, 환경) — Hermes가 실제로 쓰는 열쇠 기준."""
+    ents = _entries(PROFILE_AUTH)
+    if ents:
+        name, cmd = "프로필", [str(HERMES), "-p", "ksat-review", "auth", "refresh", "anthropic"]
+        env = dict(os.environ)
+    else:
+        ents = _entries(GLOBAL_AUTH)
+        if not ents:
+            raise LookupError("검수 봇 프로필과 전역 auth.json 모두 Claude(anthropic) 로그인이 없음")
+        name, cmd = "전역", [str(HERMES), "auth", "refresh", "anthropic"]
+        env = {k: v for k, v in os.environ.items() if k != "HERMES_HOME"}
+        env["HERMES_HOME"] = str(HOME / ".hermes")
+    if len(ents) != 1:
+        raise LookupError(f"{name} anthropic 열쇠가 {len(ents)}개라 어느 것을 갱신할지 모름")
+    return name, ents[0].get("expires_at_ms", 0) / 1000, cmd, env
+
+
+def dm_once(key, text):
+    """같은 문제(key)는 한 번만 DM. 정상으로 돌아오면 key를 지운다."""
+    prev = STATE.read_text(encoding="utf-8").strip() if STATE.exists() else ""
+    if prev == key:
+        return
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(key, encoding="utf-8")
     subprocess.run([sys.executable, str(DM), text], capture_output=True, timeout=60)
+
+
+def clear_state():
+    if STATE.exists():
+        STATE.unlink()
 
 
 def main():
     force = "--force" in sys.argv
     try:
-        left = expiry() - time.time()
+        name, exp, cmd, env = source()
     except Exception as e:
         log(f"열쇠 정보 읽기 실패: {e}")
-        dm(f"⚠ 검수 봇 로그인 확인 실패: auth.json을 못 읽었어요 ({e})")
+        dm_once(f"read:{e}", f"⚠ 검수 봇 로그인 확인 실패: {e}. 미쿠에게 확인을 부탁해 주세요. 기록: {LOG}")
         return 1
+    left = exp - time.time()
     if left >= THRESHOLD_S and not force:
-        log(f"남은 시간 {left/3600:.1f}시간 — 그대로 둠")
+        log(f"[{name}] 남은 시간 {left/3600:.1f}시간 — 그대로 둠")
+        clear_state()
         return 0
-    r = subprocess.run([str(Path.home() / ".hermes/hermes-agent/.hermes/bin/hermes"), "-p", "ksat-review", "auth", "refresh", "anthropic"],
-                       capture_output=True, text=True, timeout=120)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env=env)
     try:
-        new_left = expiry() - time.time()
+        _, new_exp, _, _ = source()
+        new_left = new_exp - time.time()
     except Exception:
         new_left = -1
-    ok = r.returncode == 0 and new_left > max(left, 0) + 600 or (r.returncode == 0 and new_left > 7 * 3600)
-    log(f"갱신 {'성공' if ok else '실패'}: 전 {left/3600:.1f}h → 후 {new_left/3600:.1f}h, exit {r.returncode}, "
-        f"{(r.stdout + r.stderr).strip().splitlines()[-1][:200] if (r.stdout + r.stderr).strip() else ''}")
+    ok = r.returncode == 0 and (new_left > max(left, 0) + 600 or new_left > 7 * 3600)
+    out = (r.stdout + r.stderr).strip()
+    log(f"[{name}] 갱신 {'성공' if ok else '실패'}: 전 {left/3600:.1f}h → 후 {new_left/3600:.1f}h, exit {r.returncode}, "
+        f"{out.splitlines()[-1][:200] if out else ''}")
     if not ok:
-        dm(f"⚠ 검수 봇 Claude 로그인 미리 갱신 실패 (남은 시간 {max(left,0)/60:.0f}분). "
-           f"미쿠에게 확인을 부탁해 주세요. 기록: {LOG}")
+        dm_once(f"refresh:{name}", f"⚠ 검수 봇 Claude 로그인({name} 열쇠) 미리 갱신 실패 (남은 시간 {max(left,0)/60:.0f}분). "
+                f"미쿠에게 확인을 부탁해 주세요. 기록: {LOG}")
         return 1
+    clear_state()
     return 0
 
 
