@@ -1,3 +1,3 @@
-2026/11/29-13:17:33.587 a992e Reusing MANIFEST /home/leejaeik/.config/Hermes/Partitions/hermes-embed/Local Storage/leveldb/MANIFEST-000001
-2026/11/29-13:17:33.587 a992e Recovering log #3
-2026/11/29-13:17:33.587 a992e Reusing old log /home/leejaeik/.config/Hermes/Partitions/hermes-embed/Local Storage/leveldb/000003.log 
+2026/11/29-13:18:16.567 aa1fc Reusing MANIFEST /home/leejaeik/.config/Hermes/Partitions/hermes-embed/Local Storage/leveldb/MANIFEST-000001
+2026/11/29-13:18:16.567 aa1fc Recovering log #3
+2026/11/29-13:18:16.567 aa1fc Reusing old log /home/leejaeik/.config/Hermes/Partitions/hermes-embed/Local Storage/leveldb/000003.log 
