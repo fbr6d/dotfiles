@@ -1,0 +1,39 @@
+<values>
+<value name="DeviceMonitorSelections-DeviceMonitor"
+type="string-array">
+<string>Battery Pack</string>
+<string>Power</string>
+<string>Temperature</string>
+</value>
+<value name="FormState_ThemeDesigner"
+type="string-array">
+<string>0</string>
+<string>0</string>
+<string>1696</string>
+<string>1376</string>
+<string>0</string>
+<string>0</string>
+</value>
+<value name="FormState_Suite"
+type="string-array">
+<string>0</string>
+<string>0</string>
+<string>0</string>
+<string>0</string>
+<string>0</string>
+<string>0</string>
+</value>
+<value name="LastPort"
+type="string">136,9600,True,False,HID:OTg2NycxMDQ5J0hDVE1FRFdET1hOSg==,1,0</value>
+<value name="SCToken"
+type="bytearray">PI4AhobDenXZhcBOZBLuFRNPaei2oiH3XXQnHQPN4lFqc/+AA9p4fQ8gci8VMGzTVEvhoyP+0MhVcxZrExuLkc6AbgeuLPbNFm4wilinUSge0xJCF9jN+ZmyS7hoPOOSnfKdB7vjxe/ilTk75b416t33dUXF+JuTpfbpylANlDcxC3+YmVmUq/2CVM3XoLh7R1UHLaaj8Y0ZTZnK78KJu0J0SYKHm84tuvF2JRsUM5fUfzkqhaNCtAVeMx8Gk4zD/jwjs7yocFceAGHP9VmFS7NsyGt7vAkkV0yrrPLelFwzF0S32+6GR013zBIOWruy</value>
+<value name="FormState_DeviceMonitor"
+type="string-array">
+<string>0</string>
+<string>0</string>
+<string>1696</string>
+<string>1376</string>
+<string>0</string>
+<string>0</string>
+</value>
+</values>

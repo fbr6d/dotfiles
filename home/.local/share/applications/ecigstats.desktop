@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ECigStats
+GenericName=ECigStats
+Comment=Help tell the true story of electronic cigarettes
+Icon=accessories-calculator
+Exec=/home/leejaeik/.local/bin/ecigstats
+Path=/opt/escribe-suite-bin/components
+Categories=Utility;

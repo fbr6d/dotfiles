@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=EScribe Suite
+Comment=DNA Management Suite + ECigStats
+Exec=/home/leejaeik/.local/bin/escribe-suite
+Type=Application
+Icon=/opt/escribe-suite-bin/main/Pictures/Theme Designer/Evolv DNA Color/Miscellaneous/Evolv Symbol Dark Large.png
+Categories=Utility;
+StartupWMClass=EScribe

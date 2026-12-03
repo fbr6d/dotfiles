@@ -1,0 +1,9 @@
+#!/bin/bash
+# EScribe Suite 실행기 (미쿠, 2026-12-03). /usr/bin/escribe-suite(AUR escribe-suite-bin)보다 PATH에서 먼저 잡힌다.
+# 이유: 시스템 LANG=C.UTF-8이면 EScribe가 언어 목록을 만들다 무한 반복(CPU 100%, 창 안 뜸)에 빠진다.
+# 공식 launch-escribe-suite처럼 --launch Suite와 UBUNTU_MENUPROXY= 도 넣는다(AUR 실행기에는 빠져 있음).
+cd /opt/escribe-suite-bin/main || exit 1
+export LANG=en_US.UTF-8
+unset LC_ALL LANGUAGE
+export UBUNTU_MENUPROXY=
+exec mono /opt/escribe-suite-bin/main/EScribe.exe --launch Suite "$@"

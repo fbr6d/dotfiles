@@ -2,6 +2,7 @@
 chatgpt-desktop
 claude-desktop
 clipse
+escribe-suite-bin
 hyprshell-bin
 localsend-bin
 paru-bin
