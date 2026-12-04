@@ -5,6 +5,7 @@ clipse
 escribe-suite-bin
 hyprshell-bin
 localsend-bin
+marktext-bin
 paru-bin
 rasdaemon
 realesrgan-ncnn-vulkan-bin
