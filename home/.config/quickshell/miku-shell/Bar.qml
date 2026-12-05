@@ -281,7 +281,7 @@ PanelWindow {
         id: right
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        width: statusDrawer.width + trayDrawer.width + clock.width
+        width: statusDrawer.width + trayDrawer.width + aiDrawer.width + clock.width
         height: 32
         HoverHandler { id: rightHover }
 
@@ -357,7 +357,7 @@ PanelWindow {
 
         Item {
             id: trayDrawer
-            anchors.right: clock.left
+            anchors.right: aiDrawer.left
             height: 32
             readonly property bool any: SystemTray.items.values.length > 0
             // 트레이 메뉴가 열려 있는 동안에는 마우스가 메뉴로 옮겨 가도 서랍을 닫지 않는다
@@ -405,6 +405,93 @@ PanelWindow {
                                     if (mouse.button === Qt.LeftButton && !m.onlyMenu) { m.activate(); return; }
                                     if (m.hasMenu) menuAnchor.open();
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // AI 사용량 알약 (scripts/ai-usage, 30초마다, 2026-12-05 마스터 A안 → 막대안)
+        //   남은 양만큼 줄어드는 길이 고정 홈(36px) 막대, 색만 단계색(쓴 % 기준). 90% 넘은 쪽만 숫자.
+        //   마우스를 올리면 막대 대신 정확한 쓴 %와 초기화까지 남은 시간.
+        Item {
+            id: aiDrawer
+            anchors.right: clock.left
+            height: 32
+            width: ai.items.length > 0 ? aiPill.width + bar.gap : 0
+            clip: true
+            Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+            Pill {
+                id: aiPill
+                hoverable: false
+                anchors.right: parent.right
+                anchors.rightMargin: bar.gap
+                width: aiRow.implicitWidth + 28
+                Row {
+                    id: aiRow
+                    anchors.centerIn: parent
+                    spacing: 14
+                    Repeater {
+                        model: ai.items
+                        Row {
+                            id: aiItem
+                            required property var modelData
+                            readonly property var pct: modelData.pct
+                            readonly property color lv: modelData.level === "green" ? "#a6e3a1"
+                                                      : modelData.level === "blue" ? "#89b4fa"
+                                                      : modelData.level === "peach" ? "#fab387"
+                                                      : modelData.level === "red" ? Theme.red : Theme.dim
+                            spacing: 6
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: aiItem.modelData.name
+                                color: Theme.dim
+                                font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold
+                            }
+                            Rectangle {   // 길이 고정 홈
+                                visible: !aiPill.hovered && aiItem.pct !== null
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 36; height: 6; radius: 3
+                                color: Theme.raised
+                                Rectangle {   // 남은 양
+                                    readonly property real rest: aiItem.pct === null ? 0 : 36 * Math.max(0, 100 - aiItem.pct) / 100
+                                    visible: rest >= 1
+                                    width: Math.max(6, rest); height: 6; radius: 3
+                                    color: aiItem.lv
+                                }
+                                Icon {   // 다 찼을 때(100%): 숫자 대신 홈 가운데 빨간 X (12-05 마스터)
+                                    visible: aiItem.pct !== null && aiItem.pct >= 100
+                                    anchors.centerIn: parent
+                                    size: 16
+                                    text: "close"
+                                    color: Theme.red
+                                    font.variableAxes: { "FILL": 1, "wght": 700, "opsz": 20 }
+                                }
+                            }
+                            Text {   // 90% 넘었을 때만 숫자, 값을 못 읽으면 '?'
+                                visible: !aiPill.hovered && (aiItem.pct === null || (aiItem.pct > 90 && aiItem.pct < 100))
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: aiItem.pct === null ? "?" : aiItem.pct + "%"
+                                color: aiItem.pct === null ? Theme.dim : aiItem.lv
+                                font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Bold
+                                font.features: { "tnum": 1 }
+                            }
+                            Text {   // 마우스를 올렸을 때: 정확한 % · 남은 시간
+                                visible: aiPill.hovered
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: aiItem.pct === null ? "?" : aiItem.pct + "%"
+                                color: Theme.text
+                                font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Bold
+                                font.features: { "tnum": 1 }
+                            }
+                            Text {
+                                visible: aiPill.hovered && aiItem.modelData.left !== ""
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "· " + aiItem.modelData.left
+                                color: Theme.dim
+                                font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold
+                                font.features: { "tnum": 1 }
                             }
                         }
                     }
@@ -462,6 +549,22 @@ PanelWindow {
             }
         }
     }
+
+    // AI 사용량 (scripts/ai-usage: Claude·Codex 주간, 대시보드 서버 값 + 코덱스 소진 대체)
+    QtObject {
+        id: ai
+        property var items: []
+    }
+    Process {
+        id: aiProc
+        command: [bar.dir + "/scripts/ai-usage"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { const j = JSON.parse(text); ai.items = j.items || [] } catch (e) {}
+            }
+        }
+    }
+    Timer { interval: 30000; repeat: true; running: true; triggeredOnStart: true; onTriggered: if (!aiProc.running) aiProc.running = true }
 
     // 시스템 상태 (scripts/sys-status: 온도·iCloud 백업·인증 남은 날)
     QtObject {

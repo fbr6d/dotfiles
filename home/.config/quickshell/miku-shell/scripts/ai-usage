@@ -1,0 +1,66 @@
+#!/usr/bin/python3
+"""상단 바 AI 사용량 알약용: Claude·Codex 주간 사용량을 JSON 한 줄로 출력 (읽기 전용, 비밀 출력 없음).
+- 값: KSAT 대시보드 서버(127.0.0.1:8742 /api/extra의 usage, 서버가 30초마다 `hermes usage`로 갱신)
+- Codex 조회가 비었을 때: ~/.hermes/auth.json 코덱스 풀이 모두 '소진'이면 100%, 초기화는 가장 먼저 풀리는 계정 기준
+  (계정이 모두 한도에 걸리면 hermes usage 조회 자체가 실패한다 — 2026-12-05 확인)
+출력: {"items": [{"name", "pct"(정수|null), "left"(초기화까지 남은 시간 글|""), "level"(green|blue|peach|red|none)}]}
+"""
+import datetime
+import json
+import os
+import urllib.request
+
+NOW = datetime.datetime.now(datetime.timezone.utc)
+
+
+def level(p):
+    if p is None:
+        return "none"
+    return "green" if p < 30 else "blue" if p < 60 else "peach" if p < 85 else "red"
+
+
+def left(iso):
+    if not iso:
+        return ""
+    try:
+        t = datetime.datetime.fromisoformat(iso)
+    except ValueError:
+        return ""
+    m = int((t - NOW).total_seconds() // 60)
+    if m <= 0:
+        return "곧 초기화"
+    d, h, mi = m // 1440, m % 1440 // 60, m % 60
+    return (f"{d}일 {h}시간" if d else f"{h}시간 {mi}분" if h else f"{mi}분") + " 남음"
+
+
+def codex_fallback():
+    try:
+        pool = json.load(open(os.path.expanduser("~/.hermes/auth.json")))["credential_pool"]["openai-codex"]
+    except (OSError, ValueError, KeyError):
+        return None
+    if pool and all(e.get("last_status") == "exhausted" and e.get("last_error_reset_at") for e in pool):
+        ts = min(e["last_error_reset_at"] for e in pool)
+        if ts > NOW.timestamp():
+            return 100, datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).isoformat()
+    return None
+
+
+rows = {}
+try:
+    with urllib.request.urlopen("http://127.0.0.1:8742/api/extra", timeout=5) as r:
+        for row in json.load(r).get("usage") or []:
+            rows[row["name"].split()[0]] = row
+except Exception:
+    pass
+
+items = []
+for name in ("Claude", "Codex"):
+    row = rows.get(name) or {}
+    pct, reset = row.get("pct"), row.get("resets_at")
+    if name == "Codex" and pct is None:
+        fb = codex_fallback()
+        if fb:
+            pct, reset = fb
+    pct = None if pct is None else int(round(pct))
+    items.append({"name": name, "pct": pct, "left": left(reset), "level": level(pct)})
+print(json.dumps({"items": items}, ensure_ascii=False))
