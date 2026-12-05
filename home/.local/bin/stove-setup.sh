@@ -12,6 +12,13 @@ export STORE=none
 # STOVE's popups (ads/notices) are WebView2; under Wine the GPU path sometimes paints them
 # solid black. Software rendering fixes that (2026-11-22).
 export WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--disable-gpu --disable-gpu-compositing"
+# Wine Wayland driver instead of XWayland (2026-12-05 master: try it; X11 popups were unclickable/
+# drifting under Hyprland). STOVE_WAYLAND=1 turns it on for one run.
+# Backup of the XWayland-only version: stove-setup.sh.bak-wayland-20261205
+# Tried 2026-12-05: STOVE came up but ignored every click and stopped repainting -> off by default.
+if [ -n "$STOVE_WAYLAND" ]; then
+  export PROTON_ENABLE_WAYLAND=1
+fi
 LOG=$HOME/Games/stove-setup/$1.log
 mkdir -p "$WINEPREFIX" "$(dirname "$LOG")"
 echo "START $1 $(date '+%F %T')" > "$LOG"
@@ -43,6 +50,8 @@ REG
   install) umu-run "$HOME/Games/stove-setup/STOVESetup.exe" >> "$LOG" 2>&1 ;;
   webview) umu-run "$WINEPREFIX/drive_c/ProgramData/Smilegate/STOVE/MicrosoftEdgeWebview2Setup.exe" >> "$LOG" 2>&1 ;;
   run)     umu-run "$WINEPREFIX/drive_c/ProgramData/Smilegate/STOVE/STOVE.exe" >> "$LOG" 2>&1 ;;
+  # every STOVE window inside one Wine desktop window (STOVE_DESKTOP=WxH, default 1696x1376)
+  desktop) umu-run 'C:\windows\explorer.exe' "/desktop=STOVE,${STOVE_DESKTOP:-1696x1376}" 'C:\ProgramData\Smilegate\STOVE\STOVE.exe' >> "$LOG" 2>&1 ;;
   *) echo "unknown step $1" >> "$LOG"; exit 2 ;;
 esac
 echo "EXIT $? $(date '+%F %T')" >> "$LOG"

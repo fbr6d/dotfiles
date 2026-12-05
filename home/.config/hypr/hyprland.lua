@@ -938,7 +938,7 @@ hl.window_rule({
 --     other one is open) are put back into the tiled layout;
 --   * STOVE's translucent dark overlay (about the main window's size, opened on top of it for
 --     every dialog) is sent to hidden workspace 99 — it covered the dialog / other columns;
---   * real popups stay floating, centered and raised to the top (twice, Wine restacks).
+--   * real popups stay floating where Wine put them (not raised: that broke their input, 2026-12-05).
 -- Every STOVE window is logged to ~/.cache/miku/stove-windows.log (title, size, decision).
 local stoveMain = nil   -- address of the tiled STOVE main window
 local function stoveLog(msg)
@@ -984,13 +984,106 @@ hl.on("window.open", function (w)
             if home and w.workspace and w.workspace.id ~= home then
                 hl.dispatch(hl.dsp.window.move({ workspace = home, window = addr, follow = false }))
             end
-            hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = addr }))
-            hl.timer(function ()
-                hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = addr }))
-            end, { timeout = 700, type = "oneshot" })
+            -- no alter_zorder here any more (2026-12-05, master: "STOVE dropdown can't be selected"):
+            -- raising a Wine/Qt popup (e.g. PersonalWidget, override-redirect) made it deaf to the
+            -- mouse - no hover highlight, clicks ignored. Tested with a uinput mouse: without the
+            -- raise, hover highlights and "클라이언트 설정" opens. Floating popups sit above the tiled
+            -- main window anyway. Backup: hyprland.lua.bak-stove-popup-input-20261205
         end
         stoveLog(string.format("%s %q %dx%d others=%d big=%dx%d -> %s", w.address, title, wd, ht, others, big, bigH, decision))
     end, { timeout = 300, type = "oneshot" })
+end)
+
+-- Dialogs follow their app's main window (2026-12-05 master: "Anki's info window should move
+-- with Anki when I move Anki"). Hyprland has no parent link in Lua, so a floating window is tied
+-- to a window of the same app (same pid AND class) on the same workspace: the most recently
+-- focused tiled one, else the biggest other floating one. Every 80 ms the parent's position is
+-- checked; when it changed, the dialog is moved by the same amount (and to the parent's
+-- workspace). Moving the dialog yourself just changes where it sits next to the parent.
+-- Not for XWayland (Wine/STOVE: moving their popups breaks their input), pinned windows or the
+-- bar popups above. Tested on hidden workspace 77 with a GTK main window + dialog: column
+-- shift, float+move and moving the main window to another workspace all took the dialog along.
+-- Backup: hyprland.lua.bak-dialog-follow-20261205
+local dlgFollow = {}   -- dialog address -> { parent = address, px, py, ws } (parent's last place)
+local function winXY(w)
+    local a = w and w.at
+    if not a then return nil end
+    return (a.x or a[1]), (a.y or a[2])
+end
+local function winArea(w)
+    local z = w.size
+    return z and ((z.x or z[1] or 0) * (z.y or z[2] or 0)) or 0
+end
+local function dlgParent(w)
+    if not w or w.xwayland or not w.floating or w.pinned or not w.mapped then return nil end
+    if popupClasses[w.class] or popupTitles[w.title] then return nil end
+    if not w.workspace or (w.workspace.id or 0) <= 0 then return nil end
+    local tiled, float = nil, nil
+    for _, x in ipairs(hl.get_windows()) do
+        if x.address ~= w.address and x.pid == w.pid and x.class == w.class and x.mapped
+            and not dlgFollow[x.address] and x.workspace and x.workspace.id == w.workspace.id then
+            if not x.floating then
+                if not tiled or (x.focus_history_id or 99) < (tiled.focus_history_id or 99) then tiled = x end
+            elseif winArea(x) > winArea(w) and (not float or winArea(x) > winArea(float)) then
+                float = x
+            end
+        end
+    end
+    return tiled or float
+end
+local function dlgTie(w)
+    local p = dlgParent(w)
+    if not p then return end
+    local px, py = winXY(p)
+    dlgFollow[w.address] = { parent = p.address, px = px, py = py, ws = p.workspace.id }
+end
+hl.on("window.open", function (w)
+    if not w then return end
+    local addr = w.address
+    hl.timer(function ()
+        local me = hl.get_window("address:" .. addr)
+        if me then dlgTie(me) end
+    end, { timeout = 400, type = "oneshot" })
+end)
+-- dialogs that were already open when the config was (re)loaded
+for _, w in ipairs(hl.get_windows()) do dlgTie(w) end
+-- follow loop (a dialog that closes, stops floating or loses its parent is dropped)
+hl.timer(function ()
+    for addr, e in pairs(dlgFollow) do
+        local c = hl.get_window("address:" .. addr)
+        local p = hl.get_window("address:" .. e.parent)
+        if not c or not p or not c.mapped or not c.floating or not p.mapped then
+            dlgFollow[addr] = nil
+        else
+            local px, py = winXY(p)
+            local pws = p.workspace and p.workspace.id
+            if pws and pws ~= e.ws then   -- the parent went to another workspace: take the dialog along
+                hl.dispatch(hl.dsp.window.move({ workspace = pws, window = "address:" .. addr, follow = false }))
+                e.ws = pws
+            end
+            if px and (px ~= e.px or py ~= e.py) then
+                hl.dispatch(hl.dsp.window.move({ x = px - e.px, y = py - e.py, relative = true, window = "address:" .. addr }))
+                e.px, e.py = px, py
+            end
+        end
+    end
+end, { timeout = 80, type = "repeat" })
+
+-- Windows VM (~/.local/bin/winvm, QEMU window class "qemu"): the 한/영 key (2026-12-05 master: "한영키가
+-- 안먹혀"). It reaches the VM as Lang1, which this Windows (Korean keyboard type 1) ignores; type 1 switches
+-- 한/영 with Right Alt (tested through the VM monitor: sendkey lang1 = nothing, sendkey alt_r = A -> 가).
+-- While a QEMU window has focus the 한/영 key is bound to "send Right Alt to the VM"; on any other window
+-- the bind is removed so fcitx5 keeps the key. (Not while QEMU grabs the keyboard, Ctrl+Alt+G: binds pause.)
+local winvmHangul = nil
+local winvmMon = (os.getenv("HOME") or "") .. "/.local/share/miku/winvm/monitor.sock"
+hl.on("window.active", function (w)
+    local inVm = w and w.class == "qemu"
+    if inVm and not winvmHangul then
+        winvmHangul = hl.bind("Hangul", hl.dsp.exec_cmd("echo 'sendkey alt_r' | socat - UNIX-CONNECT:" .. winvmMon))
+    elseif not inVm and winvmHangul then
+        winvmHangul:remove()
+        winvmHangul = nil
+    end
 end)
 
 -- clipse (clipboard history, SUPER+SHIFT+V): floating, centered

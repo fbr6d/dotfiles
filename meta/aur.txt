@@ -5,6 +5,7 @@ clipse
 escribe-suite-bin
 hyprshell-bin
 localsend-bin
+looking-glass
 marktext-bin
 paru-bin
 rasdaemon

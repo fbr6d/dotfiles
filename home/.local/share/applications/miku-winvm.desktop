@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=윈도우 (가상 머신)
+Comment=다른 SSD의 윈도우를 재부팅 없이 창으로 켜기
+Exec=/home/leejaeik/.local/share/miku/winvm/winvm
+Icon=computer
+Terminal=false
+Categories=System;Emulator;

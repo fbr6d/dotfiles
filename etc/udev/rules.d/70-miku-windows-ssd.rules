@@ -1,0 +1,2 @@
+# 미쿠 2026-12-05: 윈도우 SSD를 가상 머신(~/.local/share/miku/winvm)으로 쓰기 위한 규칙
+SUBSYSTEM=="block", ENV{ID_SERIAL}=="Samsung_SSD_970_EVO_500GB_S466NX0M103668V_1", OWNER="leejaeik", MODE="0600", ENV{UDISKS_IGNORE}="1"
