@@ -1,0 +1,15 @@
+[Unit]
+Description=미쿠 패효율 연습기 (Mortal 582500, 127.0.0.1:8750 → tailscale serve 8443)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/miku-mahjong/trainer
+Environment=MJT_PORT=8750
+Environment=PYTHONWARNINGS=ignore
+ExecStart=%h/.local/share/miku-mahjong/venv/bin/python %h/.local/share/miku-mahjong/trainer/server.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
