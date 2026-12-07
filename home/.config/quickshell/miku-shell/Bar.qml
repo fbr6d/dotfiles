@@ -31,6 +31,37 @@ PanelWindow {
     property bool trayMenuOpen: false
     readonly property int gap: 7   // 알약 사이 간격 (마스터 지정: 모든 알약 사이 7px)
 
+    // ── 오른쪽 위 hover 구역 (2026-12-07 마스터: '근처에서 마우스가 상단에 있기만 해도 알약 열리도록') ──
+    //   알약 위에 정확히 있을 때만 열리면 늘었다 줄었다 해서, 다 열린 폭 + 120px 구역 어디든(바 위쪽 8px
+    //   여백·오른쪽 끝 여백 포함, rightHot 투명 띠) 마우스가 있으면 열고, 벗어나면 0.4초 뒤에 닫는다.
+    //   구역 폭은 고정값이다: 알약 폭을 따라 바꾸면 열릴 때마다 투명 띠 크기가 바뀌고, 그 순간 hover가 끊겨
+    //   열림↔닫힘이 되풀이됐다(12-07 '마우스 올리고 있으면 늘었다 줄었다 해'). 다 열린 폭(~840) + 여유.
+    readonly property real rightZoneWidth: 960
+    //   barHover(바 전체)는 알약들과 형제라서, hover를 받는 알약(시계·트레이 아이콘)이 마우스 아래로 미끄러져
+    //   오면 놓친다 → 알약들의 부모인 rightHover를 꼭 함께 본다(12-07 '아직도 그래').
+    readonly property bool rightRaw: rightHover.hovered || rightHotHover.hovered
+        || (barHover.hovered && barHover.point.position.x > bar.width - rightZoneWidth)
+    property bool rightNear: false
+    onRightRawChanged: {
+        if (rightRaw) { rightCloseTimer.stop(); rightNear = true }
+        else rightCloseTimer.restart()
+    }
+    Timer { id: rightCloseTimer; interval: 400; onTriggered: bar.rightNear = false }
+    // 맨 위층(z 1000)에 둔다: 아래층에 두면 hover를 받는 알약·트레이 아이콘이 마우스를 가로채서 놓친다.
+    // HoverHandler는 blocking: false(기본)라 아래 알약의 hover·클릭을 막지 않는다.
+    Item { z: 1000; anchors.fill: parent; HoverHandler { id: barHover; blocking: false } }
+    property PanelWindow rightHot: PanelWindow {
+        screen: bar.screen
+        color: "transparent"
+        anchors { top: true; right: true }
+        implicitWidth: bar.rightZoneWidth + 8
+        implicitHeight: 40
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Bottom     // 창보다 아래, 바(Top)보다 아래 → 바 여백 자리에서만 마우스를 받는다
+        WlrLayershell.namespace: "miku-bar-hot"
+        Item { anchors.fill: parent; HoverHandler { id: rightHotHover } }
+    }
+
     // ================= 왼쪽 =================
     // 이름은 옛날 그대로 spotify 지만, 지금 고른 음악 앱의 재생기다 (MusicState.qml)
     readonly property var spotify: MusicState.player
@@ -291,7 +322,7 @@ PanelWindow {
             anchors.right: trayDrawer.left
             height: 32
             readonly property bool alert: sys.alerts.length > 0
-            readonly property bool open: rightHover.hovered || Quickshell.env("MIKU_BAR_OPEN") === "1"
+            readonly property bool open: bar.rightNear || Quickshell.env("MIKU_BAR_OPEN") === "1"
             width: (alert || open) && sys.detail !== "" ? statusPill.width + bar.gap : 0
             clip: true
             Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
@@ -361,7 +392,7 @@ PanelWindow {
             height: 32
             readonly property bool any: SystemTray.items.values.length > 0
             // 트레이 메뉴가 열려 있는 동안에는 마우스가 메뉴로 옮겨 가도 서랍을 닫지 않는다
-            width: (rightHover.hovered || bar.trayMenuOpen || Quickshell.env("MIKU_BAR_OPEN") === "1") && any ? trayPill.width + bar.gap : 0
+            width: (bar.rightNear || bar.trayMenuOpen || Quickshell.env("MIKU_BAR_OPEN") === "1") && any ? trayPill.width + bar.gap : 0
             clip: true
             Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
             Pill {
