@@ -47,9 +47,11 @@ PanelWindow {
         else rightCloseTimer.restart()
     }
     Timer { id: rightCloseTimer; interval: 400; onTriggered: bar.rightNear = false }
-    // 맨 위층(z 1000)에 둔다: 아래층에 두면 hover를 받는 알약·트레이 아이콘이 마우스를 가로채서 놓친다.
-    // HoverHandler는 blocking: false(기본)라 아래 알약의 hover·클릭을 막지 않는다.
-    Item { z: 1000; anchors.fill: parent; HoverHandler { id: barHover; blocking: false } }
+    // 바 전체 hover: 창의 contentItem(모든 알약의 가장 바깥 부모)에 직접 붙인다.
+    //   - 형제 Item(아래층)에 두면 알약·트레이 아이콘이 마우스를 가로채 놓쳤고(깜빡임),
+    //   - 맨 위층(z 1000)에 두면 Spotify·AI 알약 등 아래 알약의 hover를 막았다(12-07 마스터).
+    //   부모 HoverHandler는 자식 hover를 막지 않고, 크기·위치가 변하지 않아 놓치지 않는다.
+    HoverHandler { id: barHover }
     property PanelWindow rightHot: PanelWindow {
         screen: bar.screen
         color: "transparent"
