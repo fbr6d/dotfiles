@@ -28,3 +28,6 @@ require("config.project_terminal")
 
 -- F5: debug the Rust program (asks for its arguments; continues when already debugging); see config/debug_f5.lua
 require("config.debug_f5")
+
+-- Mouse wheel scroll keeps the edit position (VS Code style); see config/scroll_keep_cursor.lua
+require("config.scroll_keep_cursor")
