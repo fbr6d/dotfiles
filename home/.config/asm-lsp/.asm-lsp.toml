@@ -1,0 +1,10 @@
+# asm-lsp settings for the rcc project (GNU as, x86-64). Diagnostics off: the nvim "gas" linter (lua/plugins/asm.lua) runs as instead.
+[default_config]
+version = "0.10.1"
+assembler = "gas"
+instruction_set = "x86-64"
+
+[default_config.opts]
+compiler = "cc"
+diagnostics = false
+default_diagnostics = false
