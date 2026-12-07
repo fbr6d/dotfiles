@@ -1,13 +1,19 @@
 #!/usr/bin/python3
 """상단 바 AI 사용량 알약용: Claude·Codex 주간 사용량을 JSON 한 줄로 출력 (읽기 전용, 비밀 출력 없음).
-- 값: KSAT 대시보드 서버(127.0.0.1:8742 /api/extra의 usage, 서버가 30초마다 `hermes usage`로 갱신)
+- Claude: **미쿠 프로필에서 지금 쓰는 계정** 기준(2026-12-07 마스터 '알약은 현재 사용중인 계정으로').
+  `hermes -p miku usage`는 그 프로필 계정 풀에서 지금 고른 계정(한도로 쉬는 계정은 건너뜀)의 사용량을 보여 준다.
+  계정이 2개(#1 anthropic-oauth-2, #2 seihyoung-claude-pro)라 1번이 한도면 2번 값으로 바뀐다. 실패하면 대시보드 값.
+  "acct"에 지금 계정 이름(풀 우선순위 + 쉬는 중 여부로 계산)을 같이 낸다.
+- Codex: KSAT 대시보드 서버(127.0.0.1:8742 /api/extra의 usage, 서버가 30초마다 `hermes usage`로 갱신)
 - Codex 조회가 비었을 때: ~/.hermes/auth.json 코덱스 풀이 모두 '소진'이면 100%, 초기화는 가장 먼저 풀리는 계정 기준
   (계정이 모두 한도에 걸리면 hermes usage 조회 자체가 실패한다 — 2026-12-05 확인)
-출력: {"items": [{"name", "pct"(정수|null), "left"(초기화까지 남은 시간 글|""), "level"(green|blue|peach|red|none)}]}
+출력: {"items": [{"name", "pct"(정수|null), "left"(초기화까지 남은 시간 글|""), "level"(green|blue|peach|red|none), "acct"(Claude 지금 계정|"")}]}
 """
 import datetime
 import json
 import os
+import re
+import subprocess
 import urllib.request
 
 NOW = datetime.datetime.now(datetime.timezone.utc)
@@ -45,6 +51,40 @@ def codex_fallback():
     return None
 
 
+KST = datetime.timezone(datetime.timedelta(hours=9))
+ACCT_NAME = {"anthropic-oauth-2": "leejaeik"}
+
+
+def claude_active():
+    """미쿠 프로필 Claude 계정 풀에서 지금 쓰는 계정 이름 (fill_first: 우선순위 순, 한도로 쉬는 계정 건너뜀)"""
+    try:
+        pool = json.load(open(os.path.expanduser("~/.hermes/profiles/miku/auth.json")))["credential_pool"]["anthropic"]
+    except (OSError, ValueError, KeyError):
+        return ""
+    now = NOW.timestamp()
+    for e in sorted(pool, key=lambda e: e.get("priority", 0)):
+        if e.get("last_status") == "exhausted" and (e.get("last_error_reset_at") or 0) > now:
+            continue
+        label = e.get("label") or ""
+        return ACCT_NAME.get(label, label.split("-")[0])
+    return ""
+
+
+def claude_usage():
+    """(쓴 %, 초기화 ISO) 또는 None — `hermes -p miku usage`의 'Current week' 줄"""
+    try:
+        out = subprocess.run(["hermes", "-p", "miku", "usage"], capture_output=True, text=True, timeout=25).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"Current week:.*?\((\d+(?:\.\d+)?)% used\)(?:.*?\((\d{4}-\d\d-\d\d \d\d:\d\d) KST\))?", out)
+    if not m:
+        return None
+    reset = None
+    if m.group(2):
+        reset = datetime.datetime.strptime(m.group(2), "%Y-%m-%d %H:%M").replace(tzinfo=KST).isoformat()
+    return float(m.group(1)), reset
+
+
 rows = {}
 try:
     with urllib.request.urlopen("http://127.0.0.1:8742/api/extra", timeout=5) as r:
@@ -57,10 +97,16 @@ items = []
 for name in ("Claude", "Codex"):
     row = rows.get(name) or {}
     pct, reset = row.get("pct"), row.get("resets_at")
+    acct = ""
+    if name == "Claude":
+        cu = claude_usage()
+        if cu:
+            pct, reset = cu
+        acct = claude_active()
     if name == "Codex" and pct is None:
         fb = codex_fallback()
         if fb:
             pct, reset = fb
     pct = None if pct is None else int(round(pct))
-    items.append({"name": name, "pct": pct, "left": left(reset), "level": level(pct)})
+    items.append({"name": name, "pct": pct, "left": left(reset), "level": level(pct), "acct": acct})
 print(json.dumps({"items": items}, ensure_ascii=False))

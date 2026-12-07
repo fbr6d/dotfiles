@@ -1,0 +1,139 @@
+"""로그인한 AI 계정별 주간 사용량 (Quickshell AI 알약 클릭 패널용, 2026-12-07)
+
+- 미쿠 프로필(~/.hermes/profiles/miku) 계정 풀의 Claude(anthropic)·Codex(openai-codex) 계정을 하나씩 읽는다.
+- 읽기 전용: 토큰을 갱신하거나 계정을 쉬게(bench) 하지 않는다. 토큰·이메일은 출력하지 않는다.
+- 실행: hermes 내장 파이썬(-I)으로 부른다. 알약을 클릭해 패널을 열 때만 돈다.
+- 사용량 API는 자주 부르면 429(Too Many Requests)를 낸다 → 계정마다 마지막 성공값을 캐시
+  (~/.cache/miku-shell/ai-accounts.json)에 두고 2분 안에는 다시 묻지 않는다. 실패하면 캐시 값 + "N분 전 값".
+출력: {"accounts": [{"provider": "Claude"|"Codex", "name", "active"(지금 쓰는 계정), "pct"(정수|null),
+        "left"(초기화까지 남은 시간 글|""), "level"(green|blue|peach|red|none), "note"(오류·한도 글|"")}]}
+"""
+import datetime
+import io
+import json
+import os
+import sys
+import contextlib
+
+os.environ["HERMES_HOME"] = os.path.expanduser("~/.hermes/profiles/miku")
+sys.path.insert(0, os.path.expanduser("~/.hermes/hermes-agent"))
+import hermes_bootstrap  # noqa: E402,F401  hermes 패키지 경로(ruamel 등) 준비
+
+NOW = datetime.datetime.now(datetime.timezone.utc)
+CACHE = os.path.expanduser("~/.cache/miku-shell/ai-accounts.json")
+FRESH_S = 120
+NAME = {"anthropic-oauth-2": "leejaeik"}
+PROVIDERS = (("anthropic", "Claude"), ("openai-codex", "Codex"))
+
+
+def level(p):
+    if p is None:
+        return "none"
+    return "green" if p < 30 else "blue" if p < 60 else "peach" if p < 85 else "red"
+
+
+def left(dt):
+    if not dt:
+        return ""
+    if isinstance(dt, (int, float)):
+        dt = datetime.datetime.fromtimestamp(dt, datetime.timezone.utc)
+    s = int((dt - NOW).total_seconds())
+    if s <= 0:
+        return "곧 초기화"
+    d, h, m = s // 86400, s % 86400 // 3600, s % 3600 // 60
+    return f"{d}일 {h}시간 남음" if d else f"{h}시간 {m}분 남음" if h else f"{m}분 남음"
+
+
+def weekly(snapshot):
+    """스냅샷에서 주간 창의 (쓴 %, 초기화 시각)"""
+    best = None
+    for w in getattr(snapshot, "windows", None) or []:
+        label = str(getattr(w, "label", "") or "").lower()
+        pct = getattr(w, "used_percent", None)
+        if pct is None:
+            continue
+        if "week" in label or "7" in label or best is None:
+            best = (pct, getattr(w, "reset_at", None))
+            if "week" in label:
+                break
+    return best
+
+
+def load_cache():
+    try:
+        return json.load(open(CACHE))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_cache(c):
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    tmp = CACHE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(c, f)
+    os.replace(tmp, CACHE)
+
+
+def main():
+    out = []
+    cache = load_cache()
+    now = NOW.timestamp()
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        from agent.credential_pool import load_pool
+        from agent.account_usage import fetch_account_usage
+        for slug, pname in PROVIDERS:
+            try:
+                pool = load_pool(slug)
+                entries = sorted(pool.entries(), key=lambda e: e.priority)
+            except Exception:
+                continue
+            active_set = False
+            for e in entries:
+                label = e.label or ""
+                name = NAME.get(label, label.split("-")[0] or label)
+                row = {"provider": pname, "name": name, "active": False, "pct": None,
+                       "left": "", "level": "none", "note": ""}
+                reset_err = e.last_error_reset_at
+                limited = e.last_status == "exhausted" and (reset_err or 0) > NOW.timestamp()
+                key = f"{slug}:{e.id}"
+                c = cache.get(key) or {}
+                wk = None
+                if c and now - c.get("at", 0) < FRESH_S:
+                    wk = (c["pct"], c.get("reset"))
+                else:
+                    try:
+                        snap = fetch_account_usage(slug, base_url=getattr(e, "base_url", None),
+                                                   api_key=e.runtime_api_key, read_only=True, identity_id=e.id)
+                    except Exception:
+                        snap = None
+                    got = weekly(snap) if snap else None
+                    if got:
+                        reset = got[1].timestamp() if got[1] else None
+                        cache[key] = {"pct": got[0], "reset": reset, "at": now}
+                        wk = (got[0], reset)
+                    elif c:
+                        wk = (c["pct"], c.get("reset"))
+                        mins = int((now - c.get("at", now)) // 60)
+                        row["note"] = f"{mins}분 전 값"
+                if wk:
+                    row["pct"] = int(round(wk[0]))
+                    row["left"] = left(wk[1])
+                elif limited:
+                    row["pct"] = 100
+                    row["left"] = left(reset_err)
+                else:
+                    row["note"] = "조회 실패"
+                if limited and not row["left"]:
+                    row["left"] = left(reset_err)
+                if not limited and not active_set and e.last_status != "dead":
+                    row["active"] = active_set = True
+                row["level"] = level(row["pct"])
+                out.append(row)
+    try:
+        save_cache(cache)
+    except OSError:
+        pass
+    print(json.dumps({"accounts": out}, ensure_ascii=False))
+
+
+main()

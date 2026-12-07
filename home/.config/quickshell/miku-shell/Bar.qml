@@ -447,7 +447,7 @@ PanelWindow {
 
         // AI 사용량 알약 (scripts/ai-usage, 30초마다, 2026-12-05 마스터 A안 → 막대안)
         //   남은 양만큼 줄어드는 길이 고정 홈(36px) 막대, 색만 단계색(쓴 % 기준). 90% 넘은 쪽만 숫자.
-        //   마우스를 올리면 막대 대신 정확한 쓴 %와 초기화까지 남은 시간.
+        //   마우스 올림 표시는 없앴다(12-07 마스터 '지금 호버링 기능 없애고'). 클릭하면 전체 계정 패널(시안 대기).
         Item {
             id: aiDrawer
             anchors.right: clock.left
@@ -457,7 +457,8 @@ PanelWindow {
             Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
             Pill {
                 id: aiPill
-                hoverable: false
+                hoverable: true
+                onClicked: aiAcc.toggle()
                 anchors.right: parent.right
                 anchors.rightMargin: bar.gap
                 width: aiRow.implicitWidth + 28
@@ -483,7 +484,7 @@ PanelWindow {
                                 font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold
                             }
                             Rectangle {   // 길이 고정 홈
-                                visible: !aiPill.hovered && aiItem.pct !== null
+                                visible: aiItem.pct !== null
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 36; height: 6; radius: 3
                                 color: Theme.raised
@@ -503,28 +504,122 @@ PanelWindow {
                                 }
                             }
                             Text {   // 90% 넘었을 때만 숫자, 값을 못 읽으면 '?'
-                                visible: !aiPill.hovered && (aiItem.pct === null || (aiItem.pct > 90 && aiItem.pct < 100))
+                                visible: aiItem.pct === null || (aiItem.pct > 90 && aiItem.pct < 100)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: aiItem.pct === null ? "?" : aiItem.pct + "%"
                                 color: aiItem.pct === null ? Theme.dim : aiItem.lv
                                 font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Bold
                                 font.features: { "tnum": 1 }
                             }
-                            Text {   // 마우스를 올렸을 때: 정확한 % · 남은 시간
-                                visible: aiPill.hovered
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: aiItem.pct === null ? "?" : aiItem.pct + "%"
-                                color: Theme.text
-                                font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Bold
-                                font.features: { "tnum": 1 }
-                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 클릭하면 로그인한 전체 계정 사용량 패널 (2026-12-07 마스터 '알약 클릭하면 로그인한 전체 계정 사용량', 시안5)
+        //   scripts/ai-accounts.py: 미쿠 프로필 계정 풀(Claude·Codex)을 계정마다 읽기 전용으로 조회, 2분 캐시(429 방지).
+        //   지금 쓰는 계정은 초록 점 + 밝은 글자. 바깥을 누르거나 알약을 다시 누르면 닫힘.
+        PopupWindow {
+            id: aiPanel
+            anchor.item: aiPill
+            anchor.edges: Edges.Bottom | Edges.Right
+            anchor.gravity: Edges.Bottom | Edges.Left
+            anchor.margins.top: 8
+            visible: aiAcc.open
+            color: "transparent"
+            implicitWidth: 350
+            implicitHeight: aiCol.implicitHeight + 32
+            HyprlandFocusGrab {
+                windows: [aiPanel]
+                active: aiPanel.visible
+                onCleared: if (!Quickshell.env("MIKU_AI_OPEN")) aiAcc.open = false   // 시험 띄우기 중에는 안 닫음
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: 16
+                color: Theme.bgDeep
+                Column {
+                    id: aiCol
+                    x: 18; y: 16
+                    width: parent.width - 36
+                    spacing: 8
+                    Text {
+                        text: "AI 사용량 · 주간"
+                        color: Theme.text
+                        font.family: Theme.font; font.pixelSize: 14; font.weight: Font.Bold
+                    }
+                    Text {
+                        visible: aiAcc.list.length === 0
+                        text: aiAccProc.running ? "불러오는 중…" : "계정 정보를 못 읽었어요"
+                        color: Theme.dim
+                        font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold
+                    }
+                    Repeater {
+                        model: ["Claude", "Codex"]
+                        Column {
+                            id: provCol
+                            required property string modelData
+                            readonly property var rows: aiAcc.list.filter(a => a.provider === modelData)
+                            visible: rows.length > 0
+                            spacing: 8
+                            topPadding: 2
                             Text {
-                                visible: aiPill.hovered && aiItem.modelData.left !== ""
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "· " + aiItem.modelData.left
+                                text: provCol.modelData
                                 color: Theme.dim
-                                font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold
-                                font.features: { "tnum": 1 }
+                                font.family: Theme.font; font.pixelSize: 12; font.weight: Font.Bold
+                            }
+                            Repeater {
+                                model: provCol.rows
+                                Item {
+                                    id: accRow
+                                    required property var modelData
+                                    readonly property var pct: modelData.pct
+                                    readonly property color lv: modelData.level === "green" ? "#a6e3a1"
+                                                              : modelData.level === "blue" ? "#89b4fa"
+                                                              : modelData.level === "peach" ? "#fab387"
+                                                              : modelData.level === "red" ? Theme.red : Theme.dim
+                                    width: aiCol.width; height: 20
+                                    Rectangle {   // 지금 쓰는 계정 표시
+                                        visible: accRow.modelData.active
+                                        x: 0; anchors.verticalCenter: parent.verticalCenter
+                                        width: 7; height: 7; radius: 3.5
+                                        color: "#a6e3a1"
+                                    }
+                                    Text {
+                                        x: 14; anchors.verticalCenter: parent.verticalCenter
+                                        text: accRow.modelData.name
+                                        color: accRow.modelData.active ? Theme.text : Theme.dim
+                                        font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold
+                                    }
+                                    Rectangle {   // 길이 고정 홈 + 남은 양
+                                        x: 102; anchors.verticalCenter: parent.verticalCenter
+                                        width: 60; height: 6; radius: 3
+                                        color: Theme.raised
+                                        Rectangle {
+                                            readonly property real rest: accRow.pct === null ? 0 : 60 * Math.max(0, 100 - accRow.pct) / 100
+                                            visible: rest >= 1
+                                            width: Math.max(6, rest); height: 6; radius: 3
+                                            color: accRow.lv
+                                        }
+                                    }
+                                    Text {
+                                        x: 172; anchors.verticalCenter: parent.verticalCenter
+                                        text: accRow.pct === null ? "?" : accRow.pct + "%"
+                                        color: accRow.pct === null ? Theme.dim : accRow.lv
+                                        font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Bold
+                                        font.features: { "tnum": 1 }
+                                    }
+                                    Text {
+                                        x: 222; anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width - 222
+                                        elide: Text.ElideRight
+                                        text: accRow.modelData.left + (accRow.modelData.note ? " · " + accRow.modelData.note : "")
+                                        color: Theme.dim
+                                        font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold
+                                        font.features: { "tnum": 1 }
+                                    }
+                                }
                             }
                         }
                     }
@@ -598,6 +693,26 @@ PanelWindow {
         }
     }
     Timer { interval: 30000; repeat: true; running: true; triggeredOnStart: true; onTriggered: if (!aiProc.running) aiProc.running = true }
+
+    // 전체 계정 사용량 (클릭 패널용, scripts/ai-accounts.py — hermes 내장 파이썬으로 실행, 열려 있는 동안 1분마다)
+    QtObject {
+        id: aiAcc
+        property bool open: false
+        property var list: []
+        function toggle() { open = !open; if (open && !aiAccProc.running) aiAccProc.running = true }
+        // 시험: MIKU_AI_OPEN=<화면 이름>이면 그 화면의 바에서만 처음부터 연다(헤드리스 화면 찍기용)
+        Component.onCompleted: if (bar.screen && Quickshell.env("MIKU_AI_OPEN") === bar.screen.name) toggle()
+    }
+    Process {
+        id: aiAccProc
+        command: [bar.dir + "/scripts/ai-accounts"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { const j = JSON.parse(text); aiAcc.list = j.accounts || [] } catch (e) {}
+            }
+        }
+    }
+    Timer { interval: 60000; repeat: true; running: aiAcc.open; onTriggered: if (!aiAccProc.running) aiAccProc.running = true }
 
     // 시스템 상태 (scripts/sys-status: 온도·iCloud 백업·인증 남은 날)
     QtObject {
