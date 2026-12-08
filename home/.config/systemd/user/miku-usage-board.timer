@@ -1,0 +1,10 @@
+[Unit]
+Description=1분마다 #🚨사용량 채널 사용량판 갱신 (예전 miku-ksat-live 칸반 현황 대신, 마스터 2026-12-08)
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

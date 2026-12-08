@@ -79,6 +79,9 @@ if kitty("action", "save_as_session", "--use-foreground-process", "--save-only",
         or not os.path.exists(session):
     notify("지금 상태를 저장하지 못해서 재시작하지 않았습니다.")
     sys.exit(1)
+# nvim 칸은 `NVIM_KEEP_RESTORE=1 nvim`으로 다시 띄워 nvim 안의 창·파일까지 되살린다 (2026-12-08).
+# nvim은 아래 :qa 때 persistence.nvim이 폴더별 세션을 저장한다.
+subprocess.run([os.path.expanduser("~/.local/bin/kitty-session-nvim"), "--rewrite", session], capture_output=True)
 
 # where the window is now
 hypr = json.loads(subprocess.run(["hyprctl", "-j", "clients"], capture_output=True, text=True).stdout)

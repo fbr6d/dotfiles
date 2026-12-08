@@ -31,3 +31,6 @@ require("config.debug_f5")
 
 -- Mouse wheel scroll keeps the edit position (VS Code style); see config/scroll_keep_cursor.lua
 require("config.scroll_keep_cursor")
+
+-- Save the open state (files, splits, cursor) with <leader>qw and automatically; :KeepRestore loads it; see config/session_keep.lua
+require("config.session_keep")

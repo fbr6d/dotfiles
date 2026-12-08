@@ -1,0 +1,8 @@
+[Unit]
+Description=#🚨사용량 채널 메시지를 로그인한 전체 AI 계정 사용량판으로 고쳐 쓰기 (AI 사용 없음, 미쿠, 2026-12-08)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.hermes/profiles/miku/scripts/usage_board.py
+Nice=10
+TimeoutStartSec=120

@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""kitty 세션 저장 때 nvim 안의 상태(창 나눔·열린 파일·커서)까지 같이 저장하기 (미쿠, 2026-12-08)
+
+kitty.conf의 Ctrl+Alt+S가 kitty 이름 묻기(save_as_session)와 함께 이 스크립트를 뒤에서 띄운다
+(`launch --type=background --allow-remote-control`). 하는 일:
+  1) 이 kitty 안에서 돌고 있는 nvim마다 지금 상태를 저장시킨다
+     (nvim 설정 config/session_keep.lua의 save — persistence.nvim 세션, 폴더별 파일)
+  2) 마스터가 이름을 넣어 kitty 세션 파일이 저장되기를 기다렸다가(최대 5분),
+     그 파일 안의 nvim 실행 줄을 `NVIM_KEEP_RESTORE=1 nvim`으로 바꾼다 → 세션을 열면 nvim 안까지 돌아온다
+쓰는 법(직접): kitty-session-nvim --rewrite <세션파일>   (2만 하기. kitty-restart도 이것을 쓴다)
+"""
+import json
+import os
+import shlex
+import subprocess
+import sys
+import time
+
+SESS_DIR = os.path.expanduser("~/.config/kitty/sessions")
+WAIT_S = 300
+FLAG = "kitty-unserialize-data="
+
+
+def is_nvim(cmd):
+    if isinstance(cmd, str):
+        try:
+            cmd = shlex.split(cmd)
+        except ValueError:
+            return False
+    cmd = [c for c in cmd if not c.startswith("NVIM_KEEP_RESTORE=")]
+    return bool(cmd) and os.path.basename(cmd[0]) == "nvim"
+
+
+def rewrite(path):
+    """세션 파일의 nvim 실행 줄을 `NVIM_KEEP_RESTORE=1 nvim`으로(fish가 실행). 바꾼 개수를 돌려준다"""
+    lines = open(path, encoding="utf-8").read().split("\n")
+    changed = 0
+    for i, line in enumerate(lines):
+        if not line.startswith("launch ") or FLAG not in line:
+            continue
+        try:
+            parts = shlex.split(line)
+        except ValueError:
+            continue
+        for j, part in enumerate(parts):
+            if part.startswith(FLAG):
+                data = json.loads(part[len(FLAG):])
+                cmd = data.get("cmd_at_shell_startup")
+                if cmd and is_nvim(cmd):
+                    data["cmd_at_shell_startup"] = "NVIM_KEEP_RESTORE=1 nvim"
+                    parts[j] = FLAG + json.dumps(data, ensure_ascii=False)
+                    lines[i] = shlex.join(parts)
+                    changed += 1
+    if changed:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines))
+        os.replace(tmp, path)
+    return changed
+
+
+def kitty_parent():
+    p = os.getppid()
+    while p > 1:
+        if open(f"/proc/{p}/comm").read().strip() == "kitty":
+            return p
+        p = int(open(f"/proc/{p}/stat").read().rsplit(")", 1)[1].split()[1])
+    return None
+
+
+def save_nvims(pid):
+    sock, fds = f"unix:/tmp/kitty-{pid}", ()
+    if not os.path.exists(f"/tmp/kitty-{pid}"):
+        sock = os.environ.get("KITTY_LISTEN_ON", "")
+        fds = (int(sock[3:]),) if sock.startswith("fd:") else ()
+    r = subprocess.run(["kitty", "@", "--to", sock, "ls"], capture_output=True, text=True, pass_fds=fds)
+    saved = 0
+    for osw in json.loads(r.stdout or "[]"):
+        for tab in osw["tabs"]:
+            for win in tab["windows"]:
+                for proc in win["foreground_processes"]:
+                    if os.path.basename(proc["cmdline"][0]) != "nvim":
+                        continue
+                    s = f"/run/user/{os.getuid()}/nvim.{proc['pid']}.0"
+                    if os.path.exists(s):
+                        subprocess.run(["nvim", "--server", s, "--remote-expr",
+                                        "luaeval('pcall(function() return require(\"config.session_keep\").save(true) end)')"],
+                                       capture_output=True, timeout=5)
+                        saved += 1
+    return saved
+
+
+def main():
+    if sys.argv[1:2] == ["--rewrite"]:
+        for path in sys.argv[2:]:
+            print(path, rewrite(path))
+        return
+    start = time.time()
+    before = {}
+    if os.path.isdir(SESS_DIR):
+        for n in os.listdir(SESS_DIR):
+            before[n] = os.path.getmtime(os.path.join(SESS_DIR, n))
+    pid = kitty_parent()
+    if pid:
+        save_nvims(pid)
+    while time.time() - start < WAIT_S:
+        time.sleep(1)
+        if not os.path.isdir(SESS_DIR):
+            continue
+        for n in os.listdir(SESS_DIR):
+            if n.endswith(".tmp"):
+                continue
+            f = os.path.join(SESS_DIR, n)
+            if os.path.getmtime(f) > max(before.get(n, 0), start - 1):
+                time.sleep(0.3)  # 다 쓰일 때까지
+                rewrite(f)
+                return
+
+
+main()

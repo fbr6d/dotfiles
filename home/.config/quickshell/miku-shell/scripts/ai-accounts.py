@@ -6,7 +6,8 @@
 - 사용량 API는 자주 부르면 429(Too Many Requests)를 낸다 → 계정마다 마지막 성공값을 캐시
   (~/.cache/miku-shell/ai-accounts.json)에 두고 2분 안에는 다시 묻지 않는다. 실패하면 캐시 값 + "N분 전 값".
 출력: {"accounts": [{"provider": "Claude"|"Codex", "name", "active"(지금 쓰는 계정), "pct"(정수|null),
-        "left"(초기화까지 남은 시간 글|""), "level"(green|blue|peach|red|none), "note"(오류·한도 글|"")}]}
+        "left"(초기화까지 남은 시간 글|""), "level"(green|blue|peach|red|none), "note"(오류·한도 글|""),
+        선택: "session_pct"·"session_left"(Claude 5시간 창, 12-08 #🚨사용량 채널용)}]}
 """
 import datetime
 import io
@@ -42,6 +43,15 @@ def left(dt):
         return "곧 초기화"
     d, h, m = s // 86400, s % 86400 // 3600, s % 3600 // 60
     return f"{d}일 {h}시간 남음" if d else f"{h}시간 {m}분 남음" if h else f"{m}분 남음"
+
+
+def session_win(snapshot):
+    """스냅샷에서 5시간 창의 (쓴 %, 초기화 시각) 또는 None (Claude만 있음, 한도 걸린 계정은 없음)"""
+    for w in getattr(snapshot, "windows", None) or []:
+        label = str(getattr(w, "label", "") or "").lower()
+        if ("session" in label or "5h" in label or "5-hour" in label) and getattr(w, "used_percent", None) is not None:
+            return w.used_percent, getattr(w, "reset_at", None)
+    return None
 
 
 def weekly(snapshot):
@@ -109,8 +119,12 @@ def main():
                     got = weekly(snap) if snap else None
                     if got:
                         reset = got[1].timestamp() if got[1] else None
-                        cache[key] = {"pct": got[0], "reset": reset, "at": now}
+                        ses = session_win(snap)
+                        cache[key] = {"pct": got[0], "reset": reset, "at": now,
+                                      "s_pct": ses[0] if ses else None,
+                                      "s_reset": ses[1].timestamp() if ses and ses[1] else None}
                         wk = (got[0], reset)
+                        c = cache[key]
                     elif c:
                         wk = (c["pct"], c.get("reset"))
                         mins = int((now - c.get("at", now)) // 60)
@@ -118,6 +132,9 @@ def main():
                 if wk:
                     row["pct"] = int(round(wk[0]))
                     row["left"] = left(wk[1])
+                    if c and c.get("s_pct") is not None:
+                        row["session_pct"] = int(round(c["s_pct"]))
+                        row["session_left"] = left(c.get("s_reset"))
                 elif limited:
                     row["pct"] = 100
                     row["left"] = left(reset_err)
