@@ -114,7 +114,7 @@ def main():
                     elif c:
                         wk = (c["pct"], c.get("reset"))
                         mins = int((now - c.get("at", now)) // 60)
-                        row["note"] = f"{mins}분 전 값"
+                        row["note"] = f"{mins}분 전"
                 if wk:
                     row["pct"] = int(round(wk[0]))
                     row["left"] = left(wk[1])
@@ -125,7 +125,9 @@ def main():
                     row["note"] = "조회 실패"
                 if limited and not row["left"]:
                     row["left"] = left(reset_err)
-                if not limited and not active_set and e.last_status != "dead":
+                # 100%인 계정은 Hermes가 한도 오류를 받고 다음 계정으로 넘어가므로 '지금 계정'이 아니다 (12-08)
+                full = row["pct"] is not None and row["pct"] >= 100
+                if not limited and not full and not active_set and e.last_status != "dead":
                     row["active"] = active_set = True
                 row["level"] = level(row["pct"])
                 out.append(row)

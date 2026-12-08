@@ -85,6 +85,19 @@ def claude_usage():
     return float(m.group(1)), reset
 
 
+def accounts_active(provider):
+    """scripts/ai-accounts(계정별 읽기 전용 조회, 2분 캐시)에서 지금 쓰는 계정 줄"""
+    try:
+        out = subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), "ai-accounts")],
+                             capture_output=True, text=True, timeout=40).stdout
+        for a in json.loads(out).get("accounts", []):
+            if a.get("provider") == provider and a.get("active") and a.get("pct") is not None:
+                return a
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return None
+
+
 rows = {}
 try:
     with urllib.request.urlopen("http://127.0.0.1:8742/api/extra", timeout=5) as r:
@@ -99,6 +112,11 @@ for name in ("Claude", "Codex"):
     pct, reset = row.get("pct"), row.get("resets_at")
     acct = ""
     if name == "Claude":
+        # 지금 쓰는 계정 = ai-accounts의 active 줄(100%·쉬는 계정 건너뜀, 12-08). 못 읽으면 hermes usage 값
+        act = accounts_active("Claude")
+        if act:
+            items.append({"name": name, "pct": act["pct"], "left": act["left"], "level": act["level"], "acct": act["name"]})
+            continue
         cu = claude_usage()
         if cu:
             pct, reset = cu

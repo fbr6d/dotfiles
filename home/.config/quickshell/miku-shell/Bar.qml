@@ -522,13 +522,17 @@ PanelWindow {
         //   지금 쓰는 계정은 초록 점 + 밝은 글자. 바깥을 누르거나 알약을 다시 누르면 닫힘.
         PopupWindow {
             id: aiPanel
+            // 알약 오른쪽 아래 모서리에서 8px 아래에 붙인다(anchor.margins.top 은 간격이 안 생겼음, 12-08 마스터 '위쪽 여백이 없어')
             anchor.item: aiPill
-            anchor.edges: Edges.Bottom | Edges.Right
+            anchor.rect.x: aiPill.width
+            anchor.rect.y: aiPill.height + 8
+            anchor.rect.width: 1
+            anchor.rect.height: 1
+            anchor.edges: Edges.Top | Edges.Left
             anchor.gravity: Edges.Bottom | Edges.Left
-            anchor.margins.top: 8
             visible: aiAcc.open
             color: "transparent"
-            implicitWidth: 350
+            implicitWidth: 380
             implicitHeight: aiCol.implicitHeight + 32
             HyprlandFocusGrab {
                 windows: [aiPanel]
