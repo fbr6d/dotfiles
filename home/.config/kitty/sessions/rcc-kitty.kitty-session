@@ -1,0 +1,12 @@
+
+new_tab
+layout splits
+enabled_layouts splits,stack
+set_layout_state {"pairs": {"bias": 0.7490203761755486, "one": 1, "two": 2}, "opts": {"split_axis": "horizontal", "equalize_on_window_close": "n", "proportional": "n"}, "class": "Splits", "all_windows": {"active_group_idx": 1, "active_group_history": [2, 1], "window_groups": [{"id": 1, "window_ids": [1]}, {"id": 2, "window_ids": [2]}]}}
+cd /home/leejaeik/Projects/rcc
+
+launch 'kitty-unserialize-data={"id": 1, "cmd_at_shell_startup": "NVIM_KEEP_RESTORE=1 nvim"}' '--var=IS_NVIM=1 '
+launch 'kitty-unserialize-data={"id": 2}'
+focus
+
+focus_tab 0
