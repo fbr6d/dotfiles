@@ -18,6 +18,8 @@ htmlview  = [ { run = '/home/leejaeik/.local/bin/html-view %s', orphan = true, d
 papers    = [ { run = 'papers %s', orphan = true, desc = "Papers (PDF 보기)" } ]
 drawio    = [ { run = 'drawio %s1', orphan = true, desc = "draw.io" } ]
 anki      = [ { run = 'anki %s1', orphan = true, desc = "Anki로 가져오기" } ]
+hwp       = [ { run = 'libreoffice --writer --view %s1', orphan = true, desc = "한글 문서 보기 (LibreOffice)" } ]
+hwpedit   = [ { run = 'libreoffice --writer %s1', orphan = true, desc = "한글 문서 편집 (LibreOffice)" } ]
 imv       = [ { run = 'imv %s', orphan = true, desc = "imv (이미지 보기)" } ]
 mpv       = [ { run = 'mpv --force-window=yes %s', orphan = true, desc = "mpv (재생)" } ]
 ffplay    = [ { run = 'ffplay -autoexit -loglevel quiet %s1', orphan = true, desc = "ffplay로 재생" } ]
@@ -37,6 +39,7 @@ prepend_rules = [
 	{ url = "*.{stl,step,stp,iges,igs,obj,3mf,glb,gltf,ply,fbx,dae,off,brep}", use = [ "f3d", "localsend", "other", "nautilus" ] },
 	{ url = "*.drawio", use = [ "drawio", "edit", "localsend", "other" ] },
 	{ url = "*.apkg", use = [ "anki", "localsend", "other", "nautilus" ] },
+	{ url = "*.{hwp,hwpx,hwt,HWP,HWPX}", use = [ "hwp", "hwpedit", "localsend", "other", "nautilus" ] },
 	{ url = "*.svg", use = [ "imv", "htmlview", "drawio", "edit", "convert", "localsend", "other" ] },
 	{ url = "*.{html,htm}", use = [ "htmlview", "edit", "kate", "localsend", "other" ] },
 	{ url = "*.tsv", use = [ "csvlens", "edit", "kate", "localsend", "other" ] },

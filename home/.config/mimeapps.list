@@ -317,6 +317,9 @@ application/x-extension-html=zen.desktop
 application/x-extension-shtml=zen.desktop
 application/x-extension-xhtml=zen.desktop
 application/x-extension-xht=zen.desktop
+application/x-hwpx=libreoffice-writer.desktop
+application/x-hwp+zip=libreoffice-writer.desktop
+application/x-hwt=libreoffice-writer.desktop
 
 [Added Associations]
 x-scheme-handler/http=zen.desktop;
