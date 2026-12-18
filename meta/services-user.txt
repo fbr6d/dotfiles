@@ -16,7 +16,6 @@ pipewire-pulse.socket
 pipewire.socket
 dotfiles-backup-prompt.timer
 hajokku-zip-sync.timer
-ksat-review-auth-keepfresh.timer
 miku-calendar-cache.timer
 miku-hourly.timer
 miku-kanban-attention.timer
