@@ -1,0 +1,12 @@
+[Unit]
+Description=한자 읽기·쓰기 개인 웹앱 서버 (127.0.0.1:8767, tailscale serve 8445, 기록 iCloud 동기화)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -B /home/leejaeik/.local/share/miku/hanja-full-app-20261218/server.py
+Restart=on-failure
+RestartSec=5
+MemoryMax=300M
+
+[Install]
+WantedBy=default.target

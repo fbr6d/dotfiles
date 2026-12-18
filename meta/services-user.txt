@@ -1,5 +1,6 @@
 hajokku-zip-sync.path
 app-dev.lizardbyte.app.Sunshine.service
+hanja-study.service
 hermes-gateway.service
 homebridge.service
 miku-ksat-chart.service
