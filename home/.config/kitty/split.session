@@ -1,7 +1,11 @@
-# SUPER+T terminal (hyprland.lua): one tab split left/right, left side wider.
-# --bias is the share (%) the new right-hand window takes.
+# SUPER+T terminal (hyprland.lua): 위는 좌우 두 칸(왼쪽이 더 넓음), 아래는 동시 입력 칸.
+# --bias는 새로 여는 칸이 차지하는 비율(%).
+# 아래 칸은 Ctrl+Alt+B와 같은 동시 입력(kitty broadcast): 여기에 친 글자가 위 두 칸에 똑같이 들어간다.
+# 동시 입력을 끝내려면 아래 칸에서 Ctrl+Esc, 한 칸만 쓰려면 그 칸을 클릭.
 layout splits
-cd ~
-launch
-focus
-launch --location=vsplit --bias=40
+cd ~/Projects
+launch --var miku_role=left
+launch --var miku_role=broadcast --location=hsplit --bias=12 --allow-remote-control kitty +kitten broadcast --match-tab state:focused
+focus_matching_window var:miku_role=left
+launch --var miku_role=right --location=vsplit --bias=40
+focus_matching_window var:miku_role=broadcast
