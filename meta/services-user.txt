@@ -8,6 +8,7 @@ miku-mahjong-trainer.service
 miku-stt.service
 miku-tts.service
 openrgb-server.service
+pen-practice.service
 rgb-notify-flash.service
 wireplumber.service
 xdg-user-dirs.service

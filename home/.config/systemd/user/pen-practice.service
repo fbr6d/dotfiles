@@ -1,0 +1,12 @@
+[Unit]
+Description=글씨 연습 웹앱 서버 (명조체 한글·영어 필기체, 127.0.0.1:8768, tailscale serve 8446, 기록 iCloud 동기화)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -B /home/leejaeik/.local/share/miku/pen-practice-20261218/server.py
+Restart=on-failure
+RestartSec=5
+MemoryMax=300M
+
+[Install]
+WantedBy=default.target
