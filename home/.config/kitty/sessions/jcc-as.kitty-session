@@ -1,0 +1,12 @@
+
+new_tab
+layout splits
+enabled_layouts splits,stack
+set_layout_state {"pairs": {"bias": 0.6, "one": 1, "two": 3}, "opts": {"split_axis": "horizontal", "equalize_on_window_close": "n", "proportional": "n"}, "class": "Splits", "all_windows": {"active_group_idx": 0, "active_group_history": [2, 1, 3], "window_groups": [{"id": 1, "window_ids": [1]}, {"id": 3, "window_ids": [3]}]}}
+cd /home/leejaeik/Projects/jcc/jcc-as
+
+launch 'kitty-unserialize-data={"id": 1, "cmd_at_shell_startup": "NVIM_KEEP_RESTORE=1 nvim"}' --var=miku_role=left '--var=IS_NVIM=1 '
+focus
+launch 'kitty-unserialize-data={"id": 3}' --var=miku_role=right
+
+focus_tab 0
