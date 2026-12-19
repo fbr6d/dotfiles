@@ -2,11 +2,21 @@
 new_tab
 layout splits
 enabled_layouts splits,stack
-set_layout_state {"pairs": {"bias": 0.6, "one": 1, "two": 3}, "opts": {"split_axis": "horizontal", "equalize_on_window_close": "n", "proportional": "n"}, "class": "Splits", "all_windows": {"active_group_idx": 0, "active_group_history": [2, 1, 3], "window_groups": [{"id": 1, "window_ids": [1]}, {"id": 3, "window_ids": [3]}]}}
+set_layout_state {"pairs": {"bias": 0.6, "one": 1, "two": 3}, "opts": {"split_axis": "horizontal", "equalize_on_window_close": "n", "proportional": "n"}, "class": "Splits", "all_windows": {"active_group_idx": 1, "active_group_history": [2, 1, 3], "window_groups": [{"id": 1, "window_ids": [1]}, {"id": 3, "window_ids": [3]}]}}
+cd /home/leejaeik/Projects
+
+launch 'kitty-unserialize-data={"id": 1}' --var=miku_role=left
+launch 'kitty-unserialize-data={"id": 3}' --var=miku_role=right
+focus
+
+new_tab
+layout splits
+enabled_layouts splits,stack
+set_layout_state {"pairs": {"bias": 0.6, "one": 4, "two": 5}, "opts": {"split_axis": "horizontal", "equalize_on_window_close": "n", "proportional": "n"}, "class": "Splits", "all_windows": {"active_group_idx": 0, "active_group_history": [6, 4, 5], "window_groups": [{"id": 4, "window_ids": [5]}, {"id": 5, "window_ids": [6]}]}}
 cd /home/leejaeik/Projects/jcc/jcc-as
 
-launch 'kitty-unserialize-data={"id": 1, "cmd_at_shell_startup": "NVIM_KEEP_RESTORE=1 nvim"}' --var=miku_role=left '--var=IS_NVIM=1 '
+launch 'kitty-unserialize-data={"id": 5, "cmd_at_shell_startup": "NVIM_KEEP_RESTORE=1 nvim"}' --var=miku_role=left '--var=IS_NVIM=1 '
 focus
-launch 'kitty-unserialize-data={"id": 3}' --var=miku_role=right
+launch 'kitty-unserialize-data={"id": 6}' --var=miku_role=right
 
-focus_tab 0
+focus_tab 1
