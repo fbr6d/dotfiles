@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Hypr Mortal Practice
+Name[ko]=마작 Mortal 연습
+Comment=Read-only mahjong hand recognition and Mortal practice analysis
+Comment[ko]=마작 배패 인식 및 Mortal 연습 분석
+Exec=/home/leejaeik/Documents/Codex/2026-12-20/d-2/outputs/hypr-mortal-practice/run.sh
+TryExec=/home/leejaeik/Documents/Codex/2026-12-20/d-2/outputs/hypr-mortal-practice/run.sh
+Path=/home/leejaeik/Documents/Codex/2026-12-20/d-2/outputs/hypr-mortal-practice
+Icon=/home/leejaeik/Documents/Codex/2026-12-20/d-2/outputs/hypr-mortal-practice/templates/honor_east.png
+Terminal=false
+Categories=Game;
+Keywords=Mortal;Mahjong;Riichi;마작;연습;
