@@ -1,0 +1,13 @@
+[Unit]
+Description=제도등 음악 연동 (노래 박자·크기에 맞춰 반짝임, 제어센터 '음악' 버튼)
+After=pipewire-pulse.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/bin/wiz-music run
+# 끌 때 SIGTERM → 원래 색·밝기로 되돌린 뒤 끝남
+KillSignal=SIGTERM
+TimeoutStopSec=8
+Restart=on-failure
+RestartSec=3
+MemoryMax=300M

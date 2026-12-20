@@ -1,0 +1,234 @@
+#!/usr/bin/python3
+"""제도등을 지금 PC에서 나는 소리(노래)의 박자·크기에 맞춰 반짝이게 한다 (미쿠, 2026-12-20 마스터 '제도등 노래랑 색이랑 연동').
+
+사용법:
+  wiz-music toggle   켜져 있으면 끄고, 꺼져 있으면 켠다 (제어센터 '음악' 버튼)
+  wiz-music start | stop
+  wiz-music state    켜져 있으면 true, 아니면 false
+  wiz-music run      실제 동작 (systemd 사용자 서비스 miku-desk-music.service 가 부른다)
+
+어떻게 움직이나:
+  - 기본 출력 장치의 모니터(@DEFAULT_MONITOR@)를 parec 로 듣는다. 소리를 녹음해 저장하지 않고, 크기만 계산한다.
+  - 저음(40~150Hz)이 막 커지는 순간을 '박자'로 보고 그때만 밝기를 짧게 올렸다 바로 내린다(최대 58).
+  - 색은 눈이 편한 따뜻하고 부드러운 색 7개만 쓰고, 박자 8번마다 다음 색으로 1.8초에 걸쳐 바뀐다.
+  - 박자 사이에는 낮은 밝기(16~26)로 둔다. 조용하면(노래 멈춤) 지금 색으로 아주 은은하게(10).
+  - 이전판(쨍한 색이 박자마다 바뀌는 파티판): wiz-music.bak-v1-party
+  - 전구에는 초당 약 12번까지만 보낸다(WiZ 전구가 감당하는 정도).
+  - 끌 때(stop) 켜기 직전의 원래 상태(켜짐/꺼짐·색·밝기)로 돌려 놓는다.
+"""
+import colorsys, json, os, random, signal, socket, subprocess, sys, time
+
+LAMP_IP_FILE = os.path.expanduser("~/.cache/wiz-light/ip-desk")   # wiz-light 가 기억해 둔 제도등 IP
+DEFAULT_IP = "192.168.219.147"
+SAVED = os.path.expanduser("~/.cache/wiz-light/desk-music-saved.json")
+UNIT = "miku-desk-music.service"
+PORT = 38899
+RATE = 22050
+CHUNK = 512                 # 약 23ms
+SEND_EVERY = 0.085          # 초당 약 12번
+LOG = os.path.expanduser("~/.cache/wiz-light/desk-music.log")
+
+
+def lamp_ip():
+    try:
+        ip = open(LAMP_IP_FILE).read().strip()
+        if ip:
+            return ip
+    except OSError:
+        pass
+    return DEFAULT_IP
+
+
+def ask(sock, ip, method, params=None, timeout=0.8):
+    msg = {"method": method}
+    if params is not None:
+        msg["params"] = params
+    sock.settimeout(timeout)
+    for _ in range(3):
+        try:
+            sock.sendto(json.dumps(msg).encode(), (ip, PORT))
+            while True:
+                d, a = sock.recvfrom(2048)
+                if a[0] == ip:
+                    return json.loads(d)
+        except (socket.timeout, OSError, ValueError):
+            continue
+    return None
+
+
+def log(s):
+    try:
+        with open(LOG, "a") as f:
+            f.write(time.strftime("%m-%d %H:%M:%S ") + s + "\n")
+    except OSError:
+        pass
+
+
+def restore(sock, ip):
+    try:
+        p = json.load(open(SAVED))
+    except (OSError, ValueError):
+        return
+    if not p.get("state"):
+        ask(sock, ip, "setPilot", {"state": False})
+    elif p.get("sceneId"):
+        ask(sock, ip, "setPilot", {"sceneId": p["sceneId"], "dimming": p.get("dimming", 100)})
+    elif p.get("temp"):
+        ask(sock, ip, "setPilot", {"temp": p["temp"], "dimming": p.get("dimming", 100)})
+    elif "r" in p:
+        ask(sock, ip, "setPilot", {"r": p["r"], "g": p["g"], "b": p["b"], "dimming": p.get("dimming", 100)})
+    log("원래 상태로 되돌림: " + json.dumps(p))
+
+
+def run():
+    import numpy as np
+    ip = lamp_ip()
+    ctl = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    st = ask(ctl, ip, "getPilot")
+    if not st or "result" not in st:
+        log(f"제도등({ip})이 응답하지 않아 그만둠")
+        sys.exit(0)   # 실패로 끝내면 systemd 가 계속 다시 켜므로 조용히 끝낸다
+    cur = st["result"]
+    keep = {k: cur[k] for k in ("state", "sceneId", "temp", "r", "g", "b", "dimming") if k in cur}
+    json.dump(keep, open(SAVED, "w"))
+    log("시작, 원래 상태: " + json.dumps(keep))
+
+    out = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    out.setblocking(False)
+
+    proc = subprocess.Popen(
+        ["parec", "-d", "@DEFAULT_MONITOR@", "--raw", "--format=s16le", f"--rate={RATE}",
+         "--channels=1", "--latency-msec=20", "--client-name=miku-desk-music"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+    stopping = {"v": False}
+
+    def on_term(*_):
+        stopping["v"] = True
+    signal.signal(signal.SIGTERM, on_term)
+    signal.signal(signal.SIGINT, on_term)
+
+    freqs = np.fft.rfftfreq(CHUNK, 1 / RATE)
+    bass = (freqs >= 40) & (freqs <= 150)
+    win = np.hanning(CHUNK)
+    # 눈이 편한 따뜻하고 부드러운 색만 (파란빛·쨍한 색 없음, 2026-12-20 마스터 '눈이 편한 색으로만')
+    PALETTE = [(255, 168, 82),    # 호박색
+               (255, 146, 104),   # 살구색
+               (238, 136, 128),   # 부드러운 장밋빛
+               (255, 190, 120),   # 따뜻한 금빛
+               (226, 160, 140),   # 차분한 코랄
+               (240, 150, 170),   # 연한 분홍
+               (250, 205, 140)]   # 크림빛
+    BEATS_PER_COLOR = 8           # 박자 8번마다 다음 색으로 (마스터 '색 변화 조금 더')
+    BLEND_SEC = 1.8               # 색이 바뀔 때 1.8초에 걸쳐 부드럽게
+    BASE_DIM, PEAK_DIM = 16, 58   # 너무 밝지 않게: 평소 16~26, 박자 순간 최대 58 (마스터 '밝기 조금 더')
+    hist = []                     # 최근 약 1초 저음 세기
+    loud_peak = 1500.0
+    ci = random.randrange(len(PALETTE))
+    color_from = color_to = PALETTE[ci]
+    blend_at = 0.0
+    flash = 0.0
+    prev_b = 0.0
+    last_beat = 0.0
+    last_send = 0.0
+    quiet_since = None
+    sent_quiet = False
+    beats = 0
+    t0 = time.time()
+
+    def cur_color(now):
+        k = min(1.0, (now - blend_at) / BLEND_SEC)
+        return tuple(int(f + (t - f) * k) for f, t in zip(color_from, color_to))
+
+    def send(rgb, dim):
+        try:
+            out.sendto(json.dumps({"method": "setPilot", "params": {"r": rgb[0], "g": rgb[1], "b": rgb[2], "dimming": dim}}).encode(), (ip, PORT))
+        except OSError:
+            pass
+        try:                               # 전구 응답은 읽고 버린다
+            while True:
+                out.recvfrom(2048)
+        except OSError:
+            pass
+
+    try:
+        while not stopping["v"]:
+            raw = proc.stdout.read(CHUNK * 2)
+            if not raw or len(raw) < CHUNK * 2:
+                if proc.poll() is not None:
+                    log("소리 캡처(parec)가 끝나서 그만둠")
+                    break
+                continue
+            a = np.frombuffer(raw, dtype="<i2").astype(np.float32)
+            rms = float(np.sqrt(np.mean(a * a)))
+            b = float(np.abs(np.fft.rfft(a * win))[bass].sum())
+            now = time.time()
+
+            if rms < 60:                   # 노래 멈춤: 2초 뒤 지금 색으로 아주 은은하게
+                quiet_since = quiet_since or now
+                if now - quiet_since > 2 and not sent_quiet:
+                    send(cur_color(now), 10)
+                    sent_quiet = True
+                continue
+            quiet_since = None
+            sent_quiet = False
+
+            # 박자 = 저음이 '막 커지는 순간'(앞 칸보다 오르는 중) + 최근 1초 평균·흔들림보다 확실히 큼
+            hist.append(b)
+            if len(hist) > 43:
+                hist.pop(0)
+            m = float(np.mean(hist)); sd = float(np.std(hist))
+            is_beat = (len(hist) > 10 and b > m + 1.3 * sd and b > m * 1.35 and b > prev_b * 1.1
+                       and b > 2e5 and now - last_beat > 0.25)
+            prev_b = b
+            loud_peak = max(rms, loud_peak * 0.9995)
+            if is_beat:
+                last_beat = now
+                beats += 1
+                flash = 1.0
+                if beats % BEATS_PER_COLOR == 0:
+                    color_from = cur_color(now)
+                    ci = (ci + 1) % len(PALETTE)
+                    color_to = PALETTE[ci]
+                    blend_at = now
+            else:
+                flash *= 0.80              # 빨리 꺼져야 박자가 또렷하다
+
+            if is_beat or now - last_send >= SEND_EVERY:
+                level = min(1.0, rms / loud_peak)
+                dim = int(round(BASE_DIM + 10 * level + (PEAK_DIM - BASE_DIM - 10) * flash))
+                send(cur_color(now), max(10, min(PEAK_DIM, dim)))
+                last_send = now
+    finally:
+        try:
+            proc.terminate()
+        except Exception:
+            pass
+        log(f"끝 ({int(time.time() - t0)}초, 박자 {beats}번)")
+        restore(ctl, ip)
+
+
+def systemctl(*args):
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True)
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "state"
+    active = systemctl("is-active", "--quiet", UNIT).returncode == 0
+    if cmd == "run":
+        run()
+    elif cmd == "state":
+        print("true" if active else "false")
+    elif cmd == "start":
+        systemctl("start", UNIT)
+    elif cmd == "stop":
+        systemctl("stop", UNIT)
+    elif cmd == "toggle":
+        systemctl("stop" if active else "start", UNIT)
+    else:
+        print(__doc__)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

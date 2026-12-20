@@ -1,0 +1,14 @@
+[Unit]
+Description=KSAT 전과목 아이패드 학습 웹앱 서버 (127.0.0.1:8769, tailscale serve 8447 tailnet 전용, 기록 app/learner 날마다 ~/.local/share/backups/ksat-app-learner)
+After=network-online.target
+
+[Service]
+WorkingDirectory=/home/leejaeik/Projects/ksat-10000
+ExecStart=/usr/bin/python3 -B /home/leejaeik/Projects/ksat-10000/app/server.py --port 8769
+Environment=KSAT_APP_QUIET=1
+Restart=on-failure
+RestartSec=5
+MemoryMax=300M
+
+[Install]
+WantedBy=default.target

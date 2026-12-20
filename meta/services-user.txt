@@ -3,6 +3,7 @@ app-dev.lizardbyte.app.Sunshine.service
 hanja-study.service
 hermes-gateway.service
 homebridge.service
+ksat-study.service
 miku-ksat-chart.service
 miku-mahjong-trainer.service
 miku-stt.service

@@ -89,7 +89,11 @@ PanelWindow {
     property bool colorOpen: false
 
     function refreshAll() { netProc.running = true; refreshLight(); refreshCal(); tick.n++ }
-    function refreshLight() { if (!lightProc.running) lightProc.running = true }
+    function refreshLight() { if (!lightProc.running) lightProc.running = true; if (!musicProc.running) musicProc.running = true }
+    // 제도등 음악 연동 (~/.local/bin/wiz-music, 서비스 miku-desk-music) — 2026-12-20 마스터 '제도등 노래랑 색이랑 연동'
+    readonly property string wizMusic: home + "/.local/bin/wiz-music"
+    property bool musicOn: false
+    function toggleMusic() { musicOn = !musicOn; run([wizMusic, "toggle"]); musicSoon.restart() }
     function lightAction(args) { run([wiz, "--lamp", lamp].concat(args)); lightSoon.restart() }
 
     Process {
@@ -97,6 +101,12 @@ PanelWindow {
         command: [panel.home + "/.config/quickshell/miku-shell/scripts/cc-status"]
         stdout: StdioCollector { onStreamFinished: { try { panel.net = JSON.parse(text) } catch (e) {} } }
     }
+    Process {
+        id: musicProc
+        command: [panel.wizMusic, "state"]
+        stdout: StdioCollector { onStreamFinished: panel.musicOn = text.trim() === "true" }
+    }
+    Timer { id: musicSoon; interval: 1500; onTriggered: musicProc.running = true }
     Process {
         id: lightProc
         command: [panel.wiz, "status-all-json"]
@@ -411,6 +421,29 @@ PanelWindow {
                 Layout.leftMargin: 4; Layout.rightMargin: 4
                 Text { text: "조명"; color: Theme.text; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Bold }
                 Item { Layout.fillWidth: true }
+                // 제도등 음악 연동 켜기/끄기 (켜짐 = 미쿠 청록 알약: 노래 박자에 맞춰 제도등이 반짝이는 중)
+                Rectangle {
+                    id: musicChip
+                    implicitWidth: musicRow.implicitWidth + 18; implicitHeight: 24; radius: 12
+                    color: panel.musicOn ? "#39C5BB" : musicMa.containsMouse ? Theme.raised : Theme.surface
+                    Behavior on color { ColorAnimation { duration: Theme.fast } }
+                    Row {
+                        id: musicRow
+                        anchors.centerIn: parent
+                        spacing: 4
+                        Icon { text: "graphic_eq"; size: 15; anchors.verticalCenter: parent.verticalCenter
+                               color: panel.musicOn ? Theme.onLight : Theme.text }
+                        Text {
+                            text: "제도등 음악"
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: panel.musicOn ? Theme.onLight : Theme.text
+                            font.family: Theme.font; font.pixelSize: 12; font.weight: panel.musicOn ? Font.Bold : Font.Normal
+                        }
+                    }
+                    MouseArea { id: musicMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: panel.toggleMusic() }
+                }
+                Item { implicitWidth: 2 }
                 // 조작할 전구 고르기: 플로어등 · 제도등 (고른 칩 = 흰 알약, 점 = 그 전구가 켜진 빛 색)
                 Row {
                     spacing: 4
