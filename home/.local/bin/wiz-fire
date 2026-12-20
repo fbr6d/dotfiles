@@ -1,0 +1,217 @@
+#!/usr/bin/python3
+"""불멍 조명: 플로어등은 장작불, 제도등은 촛불처럼 빠르고 무작위로 일렁이게 한다 (미쿠, 2026-12-20).
+마스터 '불멍 기능도 만들어줘' → '진짜 불처럼 더 빠르고 랜덤하게'.
+
+사용법:
+  wiz-fire toggle | on | off
+  wiz-fire state     켜져 있으면 true, 아니면 false (제어센터 '불멍' 버튼)
+  wiz-fire run       실제 동작 (사용자 서비스 miku-fire.service 가 부른다)
+
+불꽃 흉내: 전구마다 따로 무작위로
+  - 천천히 커졌다 작아지는 흔들림(약 1.5초) + 빠른 떨림(약 0.1초)
+  - 가끔 '확' 타오름(밝아졌다 0.3초쯤에 걸쳐 가라앉음)
+  - 드물게 바람에 '훅' 줄어드는 순간
+을 더해 밝기를 정하고, 밝을수록 노랗게·어두울수록 붉게 색을 바꾼다.
+보내는 간격도 0.05~0.11초로 무작위(초당 약 12번)라 규칙적인 깜빡임이 안 보인다.
+끌 때 켜기 직전 원래 상태로 되돌린다. 음악 조명(wiz-music)과는 하나만 켜진다.
+이전판(전구 내장 벽난로·촛불 장면): wiz-fire.bak-scene
+"""
+import json, math, os, random, signal, socket, subprocess, sys, time
+
+PORT = 38899
+UNIT = "miku-fire.service"
+MUSIC = "miku-desk-music.service"
+SAVED = os.path.expanduser("~/.cache/wiz-light/fire-saved.json")
+LOG = os.path.expanduser("~/.cache/wiz-light/fire.log")
+LAMPS = {"desk": (os.path.expanduser("~/.cache/wiz-light/ip-desk"), "192.168.219.147"),    # 제도등
+         "floor": (os.path.expanduser("~/.cache/wiz-light/ip"), "192.168.219.144")}       # 플로어등
+# 전구별 불 성격: 밝기 범위, 색(어두울 때 → 중간 → 밝을 때), 떨림 세기, 타오름 빈도(초당)
+STYLE = {
+    # 마스터 '좀더 붉은 주황 계열로' → '더 주황'(2026-12-20): 노란빛은 줄이되 빨강보다는 주황 쪽
+    "floor": {"lo": 16, "hi": 78, "cols": [(255, 58, 5), (255, 98, 14), (255, 135, 28)],
+              "slow": 0.20, "fast": 0.16, "flare": 0.45, "gust": 0.06},          # 장작불: 크고 붉게, 자주 타오름
+    "desk":  {"lo": 22, "hi": 62, "cols": [(255, 84, 14), (255, 118, 26), (255, 150, 42)],
+              "slow": 0.14, "fast": 0.10, "flare": 0.20, "gust": 0.04},          # 촛불: 노랗고 잔잔하게 떨림
+}
+
+
+def lamp_ip(name):
+    f, d = LAMPS[name]
+    try:
+        ip = open(f).read().strip()
+        if ip:
+            return ip
+    except OSError:
+        pass
+    return d
+
+
+def ask(sock, ip, method, params=None, timeout=0.8):
+    msg = {"method": method}
+    if params is not None:
+        msg["params"] = params
+    sock.settimeout(timeout)
+    for _ in range(3):
+        try:
+            sock.sendto(json.dumps(msg).encode(), (ip, PORT))
+            while True:
+                d, a = sock.recvfrom(2048)
+                if a[0] == ip:
+                    return json.loads(d)
+        except (socket.timeout, OSError, ValueError):
+            continue
+    return None
+
+
+def log(s):
+    try:
+        with open(LOG, "a") as f:
+            f.write(time.strftime("%m-%d %H:%M:%S ") + s + "\n")
+    except OSError:
+        pass
+
+
+def restore(sock, ips):
+    try:
+        keep = json.load(open(SAVED))
+    except (OSError, ValueError):
+        return
+    for name, p in keep.items():
+        ip = ips.get(name)
+        if not ip:
+            continue
+        if not p.get("state"):
+            ask(sock, ip, "setPilot", {"state": False})
+        elif p.get("sceneId"):
+            ask(sock, ip, "setPilot", {"sceneId": p["sceneId"], "dimming": p.get("dimming", 100)})
+        elif p.get("temp"):
+            ask(sock, ip, "setPilot", {"temp": p["temp"], "dimming": p.get("dimming", 100)})
+        elif "r" in p:
+            ask(sock, ip, "setPilot", {"r": p["r"], "g": p["g"], "b": p["b"], "dimming": p.get("dimming", 100)})
+    try:
+        os.remove(SAVED)
+    except OSError:
+        pass
+    log("원래 상태로 되돌림: " + json.dumps(keep, ensure_ascii=False))
+
+
+class Flame:
+    """밝기 0~1을 내는 불꽃 하나 (두 겹 무작위 흔들림 + 타오름 + 바람)."""
+    def __init__(self, st):
+        self.st = st
+        self.slow = 0.0; self.fast = 0.0
+        self.flare = 0.0; self.gust = 0.0; self.gust_left = 0.0
+
+    def step(self, dt):
+        s = self.st
+        # 오른스타인-울렌벡 흔들림: 제자리로 돌아오려는 힘 + 무작위 밀기
+        self.slow += (-self.slow / 1.5) * dt + math.sqrt(dt) * random.gauss(0, 0.9)
+        self.fast += (-self.fast / 0.10) * dt + math.sqrt(dt) * random.gauss(0, 3.2)
+        self.slow = max(-2.5, min(2.5, self.slow)); self.fast = max(-2.5, min(2.5, self.fast))
+        if random.random() < s["flare"] * dt:                 # '확' 타오름
+            self.flare = min(0.6, self.flare + random.uniform(0.18, 0.40))
+        self.flare *= math.exp(-dt / 0.30)
+        if self.gust_left <= 0 and random.random() < s["gust"] * dt:   # 바람에 '훅'
+            self.gust_left = random.uniform(0.15, 0.5); self.gust = random.uniform(0.2, 0.4)
+        if self.gust_left > 0:
+            self.gust_left -= dt
+        else:
+            self.gust *= math.exp(-dt / 0.2)
+        lv = 0.55 + s["slow"] * self.slow + s["fast"] * self.fast + self.flare - self.gust
+        return max(0.0, min(1.0, lv))
+
+
+def colour(cols, t):
+    if t < 0.5:
+        a, b, k = cols[0], cols[1], t / 0.5
+    else:
+        a, b, k = cols[1], cols[2], (t - 0.5) / 0.5
+    return tuple(int(x + (y - x) * k) for x, y in zip(a, b))
+
+
+def run():
+    ctl = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    ips, keep = {}, {}
+    for name in LAMPS:
+        ip = lamp_ip(name)
+        r = ask(ctl, ip, "getPilot")
+        if r and "result" in r:
+            p = r["result"]
+            ips[name] = ip
+            keep[name] = {k: p[k] for k in ("state", "sceneId", "temp", "r", "g", "b", "dimming") if k in p}
+        else:
+            log(f"{name}({ip}) 응답 없음 → 이번엔 빼고 함")
+    if not ips:
+        log("전구가 하나도 응답하지 않아 그만둠")
+        sys.exit(0)
+    os.makedirs(os.path.dirname(SAVED), exist_ok=True)
+    json.dump(keep, open(SAVED, "w"))
+    log("시작, 원래 상태: " + json.dumps(keep, ensure_ascii=False))
+
+    stopping = {"v": False}
+    signal.signal(signal.SIGTERM, lambda *_: stopping.__setitem__("v", True))
+    signal.signal(signal.SIGINT, lambda *_: stopping.__setitem__("v", True))
+    out = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    out.setblocking(False)
+    flames = {n: Flame(STYLE[n]) for n in ips}
+    nxt = {n: time.time() for n in ips}
+    last = time.time()
+    try:
+        while not stopping["v"]:
+            now = time.time(); dt = max(0.005, now - last); last = now
+            for n, f in flames.items():
+                lv = f.step(dt)
+                if now >= nxt[n]:
+                    st = STYLE[n]
+                    r, g, b = colour(st["cols"], lv)
+                    dim = int(round(st["lo"] + (st["hi"] - st["lo"]) * lv))
+                    try:
+                        out.sendto(json.dumps({"method": "setPilot", "params": {"state": True, "r": r, "g": g, "b": b,
+                                                                                "dimming": max(10, dim)}}).encode(), (ips[n], PORT))
+                    except OSError:
+                        pass
+                    nxt[n] = now + random.uniform(0.05, 0.11)
+            try:
+                while True:
+                    out.recvfrom(2048)
+            except OSError:
+                pass
+            time.sleep(0.01)
+    finally:
+        restore(ctl, ips)
+
+
+def systemctl(*args):
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True)
+
+
+def active(unit):
+    return systemctl("is-active", "--quiet", unit).returncode == 0
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "state"
+    if cmd == "run":
+        run()
+    elif cmd == "state":
+        print("true" if active(UNIT) else "false")
+    elif cmd == "on":
+        if active(MUSIC):
+            systemctl("stop", MUSIC)      # 음악 조명이 원래 색으로 되돌린 뒤 끝남 → 불멍이 그 상태를 저장
+        systemctl("start", UNIT)
+    elif cmd == "off":
+        systemctl("stop", UNIT)
+    elif cmd == "toggle":
+        if active(UNIT):
+            systemctl("stop", UNIT)
+        else:
+            if active(MUSIC):
+                systemctl("stop", MUSIC)
+            systemctl("start", UNIT)
+    else:
+        print(__doc__)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

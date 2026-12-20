@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""제도등을 지금 PC에서 나는 소리(노래)의 박자·크기에 맞춰 반짝이게 한다 (미쿠, 2026-12-20 마스터 '제도등 노래랑 색이랑 연동').
+"""제도등(+플로어등)을 지금 PC에서 나는 소리(노래)의 박자·크기에 맞춰 반짝이게 한다 (미쿠, 2026-12-20 마스터 '제도등 노래랑 색이랑 연동').
 
 사용법:
   wiz-music toggle   켜져 있으면 끄고, 꺼져 있으면 켠다 (제어센터 '음악' 버튼)
@@ -9,17 +9,20 @@
 
 어떻게 움직이나:
   - 기본 출력 장치의 모니터(@DEFAULT_MONITOR@)를 parec 로 듣는다. 소리를 녹음해 저장하지 않고, 크기만 계산한다.
-  - 저음(40~150Hz)이 막 커지는 순간을 '박자'로 보고 그때만 밝기를 짧게 올렸다 바로 내린다(최대 58).
-  - 색은 눈이 편한 따뜻하고 부드러운 색 7개만 쓰고, 박자 8번마다 다음 색으로 1.8초에 걸쳐 바뀐다.
+  - 박자: ~/.local/lib/miku/beat_tracker.py 가 소리에서 템포(BPM)를 읽어 박자 격자에 맞춰 친다(140 BPM 넘으면 절반).
+    그 순간만 밝기를 짧게 올렸다 바로 내린다(최대 58). 제도등과 플로어등이 같이 움직인다: 플로어등 = 부드럽게 출렁(밝기 16~58), 제도등 = 3칸 떨어진 다른 색으로 더 밝고 짧게 번쩍(26~78).
+  - 색 묶음은 지금 곡 가수의 장르(MusicBrainz)로 고른다(로파이·재즈·팝·록·전자음악·힙합·클래식·보컬로이드, 모르면 로파이). 눈이 편한 부드러운 색만 쓰고, 박자 4번마다 1초에 걸쳐 바뀐다(플로어등은 첫 박, 제도등은 셋째 박).
   - 박자 사이에는 낮은 밝기(16~26)로 둔다. 조용하면(노래 멈춤) 지금 색으로 아주 은은하게(10).
   - 이전판(쨍한 색이 박자마다 바뀌는 파티판): wiz-music.bak-v1-party
   - 전구에는 초당 약 12번까지만 보낸다(WiZ 전구가 감당하는 정도).
+  - 꺼져 있던 전구도 켜서 같이 움직인다(색 명령만으로는 꺼진 WiZ 전구가 안 켜짐 → state True 를 함께 보냄).
   - 끌 때(stop) 켜기 직전의 원래 상태(켜짐/꺼짐·색·밝기)로 돌려 놓는다.
 """
 import colorsys, json, os, random, signal, socket, subprocess, sys, time
 
-LAMP_IP_FILE = os.path.expanduser("~/.cache/wiz-light/ip-desk")   # wiz-light 가 기억해 둔 제도등 IP
-DEFAULT_IP = "192.168.219.147"
+# 전구: 이름 → (wiz-light 가 기억해 둔 IP 파일, 기본 IP). 2026-12-20 마스터 '기능 켜면 플로어등도 같이'
+LAMPS = {"desk": (os.path.expanduser("~/.cache/wiz-light/ip-desk"), "192.168.219.147"),    # 제도등
+         "floor": (os.path.expanduser("~/.cache/wiz-light/ip"), "192.168.219.144")}       # 플로어등
 SAVED = os.path.expanduser("~/.cache/wiz-light/desk-music-saved.json")
 UNIT = "miku-desk-music.service"
 PORT = 38899
@@ -29,14 +32,15 @@ SEND_EVERY = 0.085          # 초당 약 12번
 LOG = os.path.expanduser("~/.cache/wiz-light/desk-music.log")
 
 
-def lamp_ip():
+def lamp_ip(name):
+    f, d = LAMPS[name]
     try:
-        ip = open(LAMP_IP_FILE).read().strip()
+        ip = open(f).read().strip()
         if ip:
             return ip
     except OSError:
         pass
-    return DEFAULT_IP
+    return d
 
 
 def ask(sock, ip, method, params=None, timeout=0.8):
@@ -64,42 +68,57 @@ def log(s):
         pass
 
 
-def restore(sock, ip):
+def restore(sock, ips):
     try:
-        p = json.load(open(SAVED))
+        saved = json.load(open(SAVED))
     except (OSError, ValueError):
         return
-    if not p.get("state"):
-        ask(sock, ip, "setPilot", {"state": False})
-    elif p.get("sceneId"):
-        ask(sock, ip, "setPilot", {"sceneId": p["sceneId"], "dimming": p.get("dimming", 100)})
-    elif p.get("temp"):
-        ask(sock, ip, "setPilot", {"temp": p["temp"], "dimming": p.get("dimming", 100)})
-    elif "r" in p:
-        ask(sock, ip, "setPilot", {"r": p["r"], "g": p["g"], "b": p["b"], "dimming": p.get("dimming", 100)})
-    log("원래 상태로 되돌림: " + json.dumps(p))
+    for name, p in saved.items():
+        ip = ips.get(name)
+        if not ip:
+            continue
+        if not p.get("state"):
+            ask(sock, ip, "setPilot", {"state": False})
+        elif p.get("sceneId"):
+            ask(sock, ip, "setPilot", {"sceneId": p["sceneId"], "dimming": p.get("dimming", 100)})
+        elif p.get("temp"):
+            ask(sock, ip, "setPilot", {"temp": p["temp"], "dimming": p.get("dimming", 100)})
+        elif "r" in p:
+            ask(sock, ip, "setPilot", {"r": p["r"], "g": p["g"], "b": p["b"], "dimming": p.get("dimming", 100)})
+    log("원래 상태로 되돌림: " + json.dumps(saved, ensure_ascii=False))
 
 
 def run():
     import numpy as np
-    ip = lamp_ip()
+    sys.path.insert(0, os.path.expanduser("~/.local/lib/miku"))
+    from beat_tracker import BeatTracker, Flux
+    import threading
+    import music_genre as MG
     ctl = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    st = ask(ctl, ip, "getPilot")
-    if not st or "result" not in st:
-        log(f"제도등({ip})이 응답하지 않아 그만둠")
+    ips, keep = {}, {}
+    for name in LAMPS:
+        ip = lamp_ip(name)
+        st = ask(ctl, ip, "getPilot")
+        if st and "result" in st:
+            cur = st["result"]
+            ips[name] = ip
+            keep[name] = {k: cur[k] for k in ("state", "sceneId", "temp", "r", "g", "b", "dimming") if k in cur}
+        else:
+            log(f"{name}({ip}) 응답 없음 → 이번엔 빼고 함")
+    if not ips:
+        log("전구가 하나도 응답하지 않아 그만둠")
         sys.exit(0)   # 실패로 끝내면 systemd 가 계속 다시 켜므로 조용히 끝낸다
-    cur = st["result"]
-    keep = {k: cur[k] for k in ("state", "sceneId", "temp", "r", "g", "b", "dimming") if k in cur}
     json.dump(keep, open(SAVED, "w"))
-    log("시작, 원래 상태: " + json.dumps(keep))
+    log("시작, 원래 상태: " + json.dumps(keep, ensure_ascii=False))
 
     out = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     out.setblocking(False)
-
-    proc = subprocess.Popen(
-        ["parec", "-d", "@DEFAULT_MONITOR@", "--raw", "--format=s16le", f"--rate={RATE}",
-         "--channels=1", "--latency-msec=20", "--client-name=miku-desk-music"],
-        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    def capture():
+        return subprocess.Popen(
+            ["parec", "-d", "@DEFAULT_MONITOR@", "--raw", "--format=s16le", f"--rate={RATE}",
+             "--channels=1", "--latency-msec=20", "--client-name=miku-desk-music"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    proc = capture()
 
     stopping = {"v": False}
 
@@ -108,43 +127,79 @@ def run():
     signal.signal(signal.SIGTERM, on_term)
     signal.signal(signal.SIGINT, on_term)
 
+    fps = RATE / CHUNK
     freqs = np.fft.rfftfreq(CHUNK, 1 / RATE)
     bass = (freqs >= 40) & (freqs <= 150)
     win = np.hanning(CHUNK)
-    # 눈이 편한 따뜻하고 부드러운 색만 (파란빛·쨍한 색 없음, 2026-12-20 마스터 '눈이 편한 색으로만')
-    PALETTE = [(255, 168, 82),    # 호박색
-               (255, 146, 104),   # 살구색
-               (238, 136, 128),   # 부드러운 장밋빛
-               (255, 190, 120),   # 따뜻한 금빛
-               (226, 160, 140),   # 차분한 코랄
-               (240, 150, 170),   # 연한 분홍
-               (250, 205, 140)]   # 크림빛
-    BEATS_PER_COLOR = 8           # 박자 8번마다 다음 색으로 (마스터 '색 변화 조금 더')
-    BLEND_SEC = 1.8               # 색이 바뀔 때 1.8초에 걸쳐 부드럽게
-    BASE_DIM, PEAK_DIM = 16, 58   # 너무 밝지 않게: 평소 16~26, 박자 순간 최대 58 (마스터 '밝기 조금 더')
-    hist = []                     # 최근 약 1초 저음 세기
+    tracker = BeatTracker(fps, lead_frames=2.0)   # 템포를 읽어 박자 격자에 맞춰 친다
+    flux = Flux(RATE, CHUNK)
+    # 색 묶음은 장르마다 다르다(~/.local/lib/miku/music_genre.py, 눈이 편한 부드러운 색만). 마스터 '음악 장르에 따라서 색 바뀌게'
+    genre = {"fam": MG.DEFAULT, "changed": False}
+
+    def watch_genre():
+        last = None
+        while not stopping["v"]:
+            try:
+                artist = subprocess.run(["playerctl", "metadata", "--format", "{{artist}}"], capture_output=True,
+                                        text=True, timeout=3).stdout.strip()
+            except Exception:
+                artist = ""
+            if artist and artist != last:
+                r = MG.lookup(artist)
+                if r is not None:          # 인터넷이 안 되면 다음에 다시
+                    gs, fam = r
+                    fam = fam or MG.DEFAULT
+                    last = artist
+                    if fam != genre["fam"]:
+                        genre["fam"] = fam
+                        genre["changed"] = True
+                    log(f"곡 가수 {artist} → 장르 {gs[:3] or '정보 없음'} → 색 묶음 {MG.FAMILY_KO[fam]}")
+                    try:
+                        json.dump({"artist": artist, "genres": gs, "family": fam, "family_ko": MG.FAMILY_KO[fam]},
+                                  open(os.path.expanduser("~/.cache/wiz-light/music-genre.json"), "w"), ensure_ascii=False)
+                    except OSError:
+                        pass
+            for _ in range(6):
+                if stopping["v"]:
+                    break
+                time.sleep(0.5)
+    threading.Thread(target=watch_genre, daemon=True).start()
+
+    def pal():
+        return MG.PALETTES[genre["fam"]]
+    BEATS_PER_COLOR = 4           # 박자 4번마다 다음 색으로 (마스터 '색 변화 조금 더' → '좀더 있게')
+    BLEND_SEC = 1.0               # 색이 바뀔 때 1초에 걸쳐 부드럽게
+    BASE_DIM, PEAK_DIM = 16, 58   # 플로어등: 평소 16~26, 박자 최대 58 (마스터 '밝기 조금 더')
+    DESK_BASE, DESK_PEAK = 26, 78 # 제도등: 더 밝게, 박자에 또렷하게 (마스터 '제도등은 다른 느낌으로 좀더 밝게')
+    DESK_SHIFT = 3                # 제도등은 팔레트에서 3칸 떨어진 다른 색
     loud_peak = 1500.0
-    ci = random.randrange(len(PALETTE))
-    color_from = color_to = PALETTE[ci]
+    ci = 0
+    color_from = color_to = pal()[ci]
     blend_at = 0.0
-    flash = 0.0
-    prev_b = 0.0
-    last_beat = 0.0
+    dblend_at = 0.0
+    flash = 0.0                   # 플로어등: 부드럽게 출렁(천천히 줄어듦)
+    dflash = 0.0                  # 제도등: 짧고 또렷하게 번쩍(빨리 줄어듦)
+    dcolor_from = dcolor_to = pal()[(ci + DESK_SHIFT) % len(pal())]
     last_send = 0.0
     quiet_since = None
     sent_quiet = False
     beats = 0
     t0 = time.time()
+    last_info = t0
 
-    def cur_color(now):
-        k = min(1.0, (now - blend_at) / BLEND_SEC)
-        return tuple(int(f + (t - f) * k) for f, t in zip(color_from, color_to))
+    def cur_color(now, desk=False):
+        k = min(1.0, (now - (dblend_at if desk else blend_at)) / BLEND_SEC)
+        a, b = (dcolor_from, dcolor_to) if desk else (color_from, color_to)
+        return tuple(int(f + (t - f) * k) for f, t in zip(a, b))
 
-    def send(rgb, dim):
-        try:
-            out.sendto(json.dumps({"method": "setPilot", "params": {"r": rgb[0], "g": rgb[1], "b": rgb[2], "dimming": dim}}).encode(), (ip, PORT))
-        except OSError:
-            pass
+    def send(now, floor_dim, desk_dim):
+        # 플로어등 = 방 바탕 빛(부드럽게), 제도등 = 다른 색으로 더 밝고 또렷하게
+        for name, ip in ips.items():
+            rgb, d = (cur_color(now, True), desk_dim) if name == "desk" else (cur_color(now), floor_dim)
+            try:
+                out.sendto(json.dumps({"method": "setPilot", "params": {"state": True, "r": rgb[0], "g": rgb[1], "b": rgb[2], "dimming": int(d)}}).encode(), (ip, PORT))
+            except OSError:
+                pass
         try:                               # 전구 응답은 읽고 버린다
             while True:
                 out.recvfrom(2048)
@@ -156,60 +211,84 @@ def run():
             raw = proc.stdout.read(CHUNK * 2)
             if not raw or len(raw) < CHUNK * 2:
                 if proc.poll() is not None:
-                    log("소리 캡처(parec)가 끝나서 그만둠")
-                    break
+                    if stopping["v"]:
+                        break
+                    # 출력 장치를 바꾸는 등으로 캡처가 끊기면 1초 뒤 다시 듣는다
+                    log("소리 캡처(parec)가 끊겨서 다시 연결")
+                    time.sleep(1)
+                    proc = capture()
                 continue
             a = np.frombuffer(raw, dtype="<i2").astype(np.float32)
             rms = float(np.sqrt(np.mean(a * a)))
-            b = float(np.abs(np.fft.rfft(a * win))[bass].sum())
+            mag = np.abs(np.fft.rfft(a * win))
+            b = float(mag[bass].sum())
+            on = flux(mag)
             now = time.time()
 
             if rms < 60:                   # 노래 멈춤: 2초 뒤 지금 색으로 아주 은은하게
                 quiet_since = quiet_since or now
                 if now - quiet_since > 2 and not sent_quiet:
-                    send(cur_color(now), 10)
+                    send(now, 10, 14)
                     sent_quiet = True
+                tracker.feed(0.0, 0.0)
                 continue
             quiet_since = None
             sent_quiet = False
 
-            # 박자 = 저음이 '막 커지는 순간'(앞 칸보다 오르는 중) + 최근 1초 평균·흔들림보다 확실히 큼
-            hist.append(b)
-            if len(hist) > 43:
-                hist.pop(0)
-            m = float(np.mean(hist)); sd = float(np.std(hist))
-            is_beat = (len(hist) > 10 and b > m + 1.3 * sd and b > m * 1.35 and b > prev_b * 1.1
-                       and b > 2e5 and now - last_beat > 0.25)
-            prev_b = b
+            is_beat = tracker.feed(b, on)
+            if genre["changed"]:           # 장르가 바뀌면 두 전구 모두 새 색 묶음으로 1초에 걸쳐 넘어간다
+                genre["changed"] = False
+                ci = 0
+                color_from, dcolor_from = cur_color(now), cur_color(now, True)
+                color_to = pal()[0]
+                dcolor_to = pal()[DESK_SHIFT % len(pal())]
+                blend_at = dblend_at = now
             loud_peak = max(rms, loud_peak * 0.9995)
             if is_beat:
-                last_beat = now
                 beats += 1
                 flash = 1.0
+                dflash = 1.0
+                # 플로어등은 4박 첫 박에, 제도등은 4박 셋째 박에 바뀐다 → 두 박마다 어딘가 색이 움직인다
                 if beats % BEATS_PER_COLOR == 0:
                     color_from = cur_color(now)
-                    ci = (ci + 1) % len(PALETTE)
-                    color_to = PALETTE[ci]
+                    ci = (ci + 1) % len(pal())
+                    color_to = pal()[ci]
                     blend_at = now
+                if beats % BEATS_PER_COLOR == BEATS_PER_COLOR // 2:
+                    dcolor_from = cur_color(now, True)
+                    di = (ci + DESK_SHIFT) % len(pal())
+                    dcolor_to = pal()[di]
+                    dblend_at = now
             else:
-                flash *= 0.80              # 빨리 꺼져야 박자가 또렷하다
+                flash *= 0.88              # 플로어등: 부드럽게 줄어듦
+                dflash *= 0.72             # 제도등: 빨리 꺼져서 박자가 또렷
 
             if is_beat or now - last_send >= SEND_EVERY:
                 level = min(1.0, rms / loud_peak)
-                dim = int(round(BASE_DIM + 10 * level + (PEAK_DIM - BASE_DIM - 10) * flash))
-                send(cur_color(now), max(10, min(PEAK_DIM, dim)))
+                fdim = max(10, min(PEAK_DIM, round(BASE_DIM + 10 * level + (PEAK_DIM - BASE_DIM - 10) * flash)))
+                ddim = max(10, min(DESK_PEAK, round(DESK_BASE + 8 * level + (DESK_PEAK - DESK_BASE - 8) * dflash)))
+                send(now, fdim, ddim)
                 last_send = now
+            if now - last_info > 30:
+                log(f"템포 {tracker.bpm:.0f} BPM, 확신 {tracker.conf:.2f}, 박자 {beats}번")
+                last_info = now
     finally:
         try:
             proc.terminate()
         except Exception:
             pass
-        log(f"끝 ({int(time.time() - t0)}초, 박자 {beats}번)")
-        restore(ctl, ip)
+        log(f"끝 ({int(time.time() - t0)}초, 박자 {beats}번, 마지막 템포 {tracker.bpm:.0f} BPM)")
+        restore(ctl, ips)
 
 
 def systemctl(*args):
     return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True)
+
+
+def fire_off():
+    """불멍(miku-fire.service)이 켜져 있으면 먼저 끈다 — 원래 색으로 돌아간 뒤 음악 조명이 그걸 저장하게."""
+    if systemctl("is-active", "--quiet", "miku-fire.service").returncode == 0:
+        systemctl("stop", "miku-fire.service")
 
 
 def main():
@@ -220,10 +299,13 @@ def main():
     elif cmd == "state":
         print("true" if active else "false")
     elif cmd == "start":
+        fire_off()
         systemctl("start", UNIT)
     elif cmd == "stop":
         systemctl("stop", UNIT)
     elif cmd == "toggle":
+        if not active:
+            fire_off()
         systemctl("stop" if active else "start", UNIT)
     else:
         print(__doc__)

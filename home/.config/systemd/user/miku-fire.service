@@ -1,0 +1,12 @@
+[Unit]
+Description=불멍 조명 (플로어등 장작불 · 제도등 촛불, 제어센터 '불멍' 버튼)
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/bin/wiz-fire run
+# 끌 때 SIGTERM → 원래 색·밝기로 되돌린 뒤 끝남
+KillSignal=SIGTERM
+TimeoutStopSec=8
+Restart=on-failure
+RestartSec=3
+MemoryMax=200M

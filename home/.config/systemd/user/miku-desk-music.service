@@ -1,5 +1,5 @@
 [Unit]
-Description=제도등 음악 연동 (노래 박자·크기에 맞춰 반짝임, 제어센터 '음악' 버튼)
+Description=음악 조명 (노래 박자에 맞춰 제도등·플로어등이 반짝임, 제어센터 '음악 조명' 버튼)
 After=pipewire-pulse.service
 
 [Service]
