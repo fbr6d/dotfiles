@@ -2,5 +2,8 @@
 	"adaptiveColorsDefaultMigrated": "31.7.0",
 	"blessedLibrariesLegacyMigrated": true,
 	"blessedPathsLegacyMigrated": true,
-	"lastWinSize": "1342,1218,0,0,true,false"
+	"lastWinSize": "1342,1218,0,0,true,false",
+	"blessedPaths": [
+		"/home/leejaeik/Projects/jcc/jcc-as/diagram.drawio"
+	]
 }
