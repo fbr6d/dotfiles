@@ -1,0 +1,57 @@
+#!/bin/bash
+# 마작1번가 원클릭 실행 (미쿠, 2026-12-21 마스터 '스토브 안켜고 마작1번가 바로 켜게').
+# 게임 안의 Stove SDK가 로그인된 Stove를 꼭 찾으므로 Stove 자체는 뒤에서 켜야 한다.
+# 대신 Stove의 바로 실행 주소(sgup://run/RIICHICITY_IND?auto_action=PrepareAndLaunch)로 켜서
+# Stove 화면을 거치지 않고 게임이 바로 뜨게 한다(게임이 켜지면 Stove 본 창은 스스로 닫힘).
+#  - 게임이 이미 켜져 있으면: 알림만
+#  - Stove만 켜져 있으면: Stove를 끄고(두 번째 Stove를 띄우면 멈추는 문제) 바로 실행 주소로 다시 켠다
+set -u
+URL='sgup://run/RIICHICITY_IND?auto_action=PrepareAndLaunch'
+KILL=$HOME/.hermes/profiles/miku/skills/productivity/miku-memory-computer/scripts/stove-kill.sh
+LOG=$HOME/Games/stove-setup/mahjong.log
+say() { notify-send -a "마작1번가" -i applications-games "마작1번가" "$1" 2>/dev/null; echo "$1"; }
+
+if pgrep -x Mahjong-JP.exe >/dev/null; then
+  say "이미 켜져 있어요!"
+  exit 0
+fi
+if pgrep -x STOVE.exe >/dev/null; then
+  bash "$KILL" >/dev/null 2>&1
+  for i in $(seq 1 20); do pgrep -x STOVE.exe >/dev/null || break; sleep 0.5; done
+fi
+
+export WINEPREFIX=$HOME/Games/stove
+export GAMEID=umu-stove
+export PROTONPATH=GE-Proton
+export STORE=none
+export WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--disable-gpu --disable-gpu-compositing"
+say "켜는 중이에요… (Stove가 뒤에서 로그인한 뒤 게임이 떠요)"
+echo "== $(date '+%F %T') 마작1번가 원클릭" >> "$LOG"
+umu-run "$WINEPREFIX/drive_c/ProgramData/Smilegate/STOVE/STOVE.exe" "$URL" >> "$LOG" 2>&1 &
+
+# 게임 창(麻雀一番街)이 뜨면 남아 있는 Stove 창들을 안 보이는 특수 작업 공간(special:stove)으로 숨긴다.
+# Stove는 게임이 도는 동안 꼭 켜져 있어야 하므로 닫지 않는다. 다시 보려면 Hyprland에서 special:stove 를 연다.
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || export HYPRLAND_INSTANCE_SIGNATURE=$(ls -t "$XDG_RUNTIME_DIR/hypr/" | head -1)
+hide_stove() {
+  hyprctl -j clients 2>/dev/null | /usr/bin/python3 -c '
+import json, sys
+cs = json.load(sys.stdin)
+game = any(c["class"] == "steam_app_stove" and c["title"] == "麻雀一番街" for c in cs)
+if game:
+    for c in cs:
+        if c["class"] == "steam_app_stove" and c["title"] != "麻雀一番街" and not c["workspace"]["name"].startswith("special:"):
+            print(c["address"])
+' | while read -r a; do
+    hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:stove\", window = \"address:$a\", follow = false })" >/dev/null
+    echo "$(date '+%T') Stove 창 숨김 $a" >> "$LOG"
+  done
+}
+for i in $(seq 1 90); do              # 최대 3분: 게임이 뜬 뒤 20초 동안 늦게 뜨는 Stove 창도 숨긴다
+  sleep 2
+  if pgrep -x Mahjong-JP.exe >/dev/null; then
+    for j in $(seq 1 10); do hide_stove; sleep 2; done
+    break
+  fi
+done
+wait

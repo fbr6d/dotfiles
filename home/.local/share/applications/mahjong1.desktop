@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=마작1번가
+GenericName=Riichi City
+Comment=Stove 화면 없이 바로 마작1번가 실행 (Stove는 뒤에서 켜짐)
+Exec=/home/leejaeik/.local/bin/mahjong1
+Icon=applications-games
+Terminal=false
+Categories=Game;
+Keywords=mahjong;riichi;마작;마작일번가;麻雀一番街;
