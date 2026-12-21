@@ -1,0 +1,6 @@
+[Unit]
+Description=GPU 멈춤 재발 감시 (amdgpu page fault, 문제 있을 때만 DM, AI 사용 없음, 미쿠, 2026-12-21)
+
+[Service]
+Type=oneshot
+ExecStart=/home/leejaeik/.local/bin/miku-gpu-watch

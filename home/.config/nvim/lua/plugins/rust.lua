@@ -22,6 +22,16 @@ return {
           end
           return default_root_dir(file_name)
         end,
+        -- 2026-12-21 미쿠: rust-analyzer의 typed-hole 진단(`_`·todo!() 자리 채울 후보를 찾는 term search)이
+        -- "failed to unify type owners"로 계속 패닉 → nvim에 -32603 오류가 반복됐다(rust-analyzer 이슈 #22659 계열).
+        -- 그 진단 하나만 끈다. `_` 자리 오류 자체는 저장할 때 cargo check가 그대로 알려 준다.
+        default_settings = {
+          ["rust-analyzer"] = {
+            diagnostics = {
+              disabled = { "typed-hole" },
+            },
+          },
+        },
       },
     },
   },

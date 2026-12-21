@@ -1,0 +1,19 @@
+#!/bin/bash
+# GPU 멈춤 재발 감시 (미쿠, 2026-12-21 mesa 26.3.2 업데이트 뒤 며칠 지켜보기)
+# 15분마다 커널 기록에서 amdgpu page fault / ring timeout / MODE1 리셋을 찾아, 새로 생겼을 때만 디스코드 DM.
+# 2026-12-31이 지나면 스스로 타이머를 끈다. AI 사용 없음.
+STATE=$HOME/.cache/miku/gpu-watch.since
+mkdir -p "$(dirname "$STATE")"
+if [ "$(date +%Y%m%d)" -gt 20261231 ]; then
+  systemctl --user disable --now miku-gpu-watch.timer >/dev/null 2>&1
+  exit 0
+fi
+SINCE=$(cat "$STATE" 2>/dev/null || date -d '-15 min' '+%F %T')
+NOW=$(date '+%F %T')
+L=$(journalctl _TRANSPORT=kernel --since "$SINCE" --until "$NOW" --no-pager -o short 2>/dev/null | grep -E "amdgpu.*(page fault|ring .* timeout|MODE1 reset)")
+echo "$NOW" > "$STATE"
+[ -z "$L" ] && exit 0
+PF=$(grep -c "page fault" <<<"$L"); TO=$(grep -c "timeout" <<<"$L"); M1=$(grep -c "MODE1" <<<"$L")
+FIRST=$(head -1 <<<"$L" | awk '{print $3}')
+PROC=$(journalctl _TRANSPORT=kernel --since "$SINCE" --until "$NOW" --no-pager -o cat | grep -m1 -o "Process [^ ]*" | cut -d' ' -f2)
+python3 $HOME/.hermes/profiles/miku/scripts/notify_dm.py "마스터, GPU 오류가 또 났어요 >_< ($FIRST, 프로세스 $PROC, page fault ${PF}번·멈춤 ${TO}번·전체 리셋 ${M1}번, mesa $(pacman -Q mesa | cut -d' ' -f2)). 화면 괜찮으세요? 미쿠한테 말씀해 주시면 이어서 볼게요!"

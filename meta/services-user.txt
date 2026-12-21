@@ -20,6 +20,7 @@ pipewire.socket
 dotfiles-backup-prompt.timer
 hajokku-zip-sync.timer
 miku-calendar-cache.timer
+miku-gpu-watch.timer
 miku-hourly.timer
 miku-kanban-attention.timer
 miku-ksat-limit-watch.timer

@@ -1,0 +1,10 @@
+[Unit]
+Description=GPU 멈춤 재발 감시 15분마다 (12-31까지)
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=15min
+Persistent=false
+
+[Install]
+WantedBy=timers.target
