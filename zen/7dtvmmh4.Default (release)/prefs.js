@@ -14,7 +14,7 @@ user_pref("app.normandy.first_run", false);
 user_pref("app.normandy.migrationsApplied", 12);
 user_pref("app.update.lastUpdateTime.addon-background-update-timer", 1797859329);
 user_pref("app.update.lastUpdateTime.background-update-timer", 1797886156);
-user_pref("app.update.lastUpdateTime.browser-cleanup-thumbnails", 1797890472);
+user_pref("app.update.lastUpdateTime.browser-cleanup-thumbnails", 1797894074);
 user_pref("app.update.lastUpdateTime.glean-addons-daily", 1797859329);
 user_pref("app.update.lastUpdateTime.region-update-timer", 1797878929);
 user_pref("app.update.lastUpdateTime.rs-experiment-loader-timer", 1797889126);
