@@ -504,4 +504,7 @@ return {
   -- Ctrl+d / Ctrl+u centered (config/keymaps.lua)
   ["Half page down (centered)"] = "반 화면 아래로 (커서 줄 가운데)",
   ["Half page up (centered)"] = "반 화면 위로 (커서 줄 가운데)",
+
+  -- visual p keeps the clipboard (config/keymaps.lua)
+  ["Paste over selection (keep clipboard)"] = "선택 영역에 붙여넣기 (클립보드 유지)",
 }

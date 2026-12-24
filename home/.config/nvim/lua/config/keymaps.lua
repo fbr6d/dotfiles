@@ -42,3 +42,8 @@ require("config.line_word_motion").setup()
 -- screen (zz) so it is always easy to find (2026-12-21 master)
 vim.keymap.set({ "n", "x" }, "<C-d>", "<C-d>zz", { desc = "Half page down (centered)" })
 vim.keymap.set({ "n", "x" }, "<C-u>", "<C-u>zz", { desc = "Half page up (centered)" })
+
+-- Visual p: paste over the selection WITHOUT putting the replaced text into the
+-- clipboard, so the same text can be pasted again (2026-12-21 master).
+-- Neovim's visual P does exactly this; p is mapped to it.
+vim.keymap.set("x", "p", "P", { desc = "Paste over selection (keep clipboard)" })
