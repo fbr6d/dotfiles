@@ -495,4 +495,13 @@ return {
 
   -- F5 debugging (config/debug_f5.lua)
   ["Debug: start / continue"] = "디버깅 시작 / 계속 (인자 입력)",
+
+  -- w / e / b stay on the line (config/line_word_motion.lua)
+  ["Next word (stay on line)"] = "다음 단어 (줄 안 넘어감)",
+  ["End of word (stay on line)"] = "단어 끝 (줄 안 넘어감)",
+  ["Previous word (stay on line)"] = "이전 단어 (줄 안 넘어감)",
+
+  -- Ctrl+d / Ctrl+u centered (config/keymaps.lua)
+  ["Half page down (centered)"] = "반 화면 아래로 (커서 줄 가운데)",
+  ["Half page up (centered)"] = "반 화면 위로 (커서 줄 가운데)",
 }

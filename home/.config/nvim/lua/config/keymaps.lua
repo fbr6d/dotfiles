@@ -34,3 +34,11 @@ require("config.scroll_keep_cursor")
 
 -- Save the open state (files, splits, cursor) with <leader>qw and automatically; :KeepRestore loads it; see config/session_keep.lua
 require("config.session_keep")
+
+-- w / e / b stop at the line end instead of jumping to the next/previous line; see config/line_word_motion.lua
+require("config.line_word_motion").setup()
+
+-- Ctrl+d / Ctrl+u: half-page scroll, then put the cursor line in the middle of the
+-- screen (zz) so it is always easy to find (2026-12-21 master)
+vim.keymap.set({ "n", "x" }, "<C-d>", "<C-d>zz", { desc = "Half page down (centered)" })
+vim.keymap.set({ "n", "x" }, "<C-u>", "<C-u>zz", { desc = "Half page up (centered)" })
