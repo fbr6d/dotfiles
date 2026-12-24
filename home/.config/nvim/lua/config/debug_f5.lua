@@ -107,28 +107,16 @@ local function has_cargo(file)
   return rel == "build.rs" or top == "src" or top == "tests" or top == "examples" or top == "benches"
 end
 
+-- 2026-12-25: gdb(DAP) instead of codelldb, see config/rust_gdb.lua (codelldb showed wrong enum variants)
 local function run_single(file, bin, choice)
   local dap = require("dap")
-  if not dap.adapters.codelldb then
-    dap.adapters.codelldb = require("rustaceanvim.config.internal").dap.adapter
-  end
+  local rg = require("config.rust_gdb")
+  rg.register()
   local args = { "--test-threads", "1", "--nocapture" }
   if choice ~= ALL_TESTS then
     args = { choice, "--exact", "--test-threads", "1", "--nocapture" }
   end
-  local sysroot = vim.trim(vim.fn.system({ "rustc", "--print", "sysroot" }))
-  dap.run({
-    name = "RustQuest: " .. choice,
-    type = "codelldb",
-    request = "launch",
-    program = bin,
-    args = args,
-    cwd = vim.fs.dirname(file),
-    stopOnEntry = false,
-    sourceLanguages = { "rust" },
-    -- pretty Vec / String / Option in the variables view
-    initCommands = { 'command script import "' .. sysroot .. '/lib/rustlib/etc/lldb_lookup.py"' },
-  })
+  dap.run(rg.config("RustQuest: " .. choice, bin, args, vim.fs.dirname(file)))
 end
 
 function M.start_single(file, pick)

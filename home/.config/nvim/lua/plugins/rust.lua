@@ -3,6 +3,24 @@
 -- (예: ~/rustquest/exercises/*) 은 "not included in any crates" 가 되어 자동완성이 안 된다.
 -- rust-project.json 이 더 가까이 있으면 그 폴더를 루트로 쓴다.
 return {
+  -- 2026-12-25 미쿠: Rust 디버깅은 codelldb 대신 gdb(DAP) — 이유는 config/rust_gdb.lua 맨 위.
+  -- LazyVim rust extra의 config가 opts.dap을 codelldb로 덮어쓰지만, 그 뒤 vim.g.rustaceanvim과
+  -- "keep"으로 합치므로 init에서 vim.g.rustaceanvim.dap을 먼저 넣어 두면 이쪽이 이긴다.
+  {
+    "mrcjkb/rustaceanvim",
+    init = function()
+      local rg = require("config.rust_gdb")
+      vim.g.rustaceanvim = vim.tbl_deep_extend("force", vim.g.rustaceanvim or {}, {
+        dap = {
+          adapter = rg.adapter,
+          configuration = rg.config("Rust (gdb)"),
+          load_rust_types = false, -- lldb 전용 기능들은 끈다
+          add_dynamic_library_paths = false,
+          auto_generate_source_map = false,
+        },
+      })
+    end,
+  },
   {
     "mrcjkb/rustaceanvim",
     opts = {
