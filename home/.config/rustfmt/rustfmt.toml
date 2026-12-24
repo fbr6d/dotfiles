@@ -2,3 +2,9 @@
 # Method chains longer than 30 columns go one call per line;
 # short chains like self.content.len() stay on one line (master 12-19)
 chain_width = 30
+
+# Empty fn / impl bodies stay on two lines: "fn a() {" / "}" (master 12-21).
+# Unstable option -> only nightly rustfmt applies it (nvim formats Rust with rustfmt +nightly via conform).
+# Stable rustfmt / cargo fmt just prints a warning and keeps "fn a() {}".
+unstable_features = true
+empty_item_single_line = false

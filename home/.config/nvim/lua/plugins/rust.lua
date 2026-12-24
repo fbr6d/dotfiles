@@ -35,4 +35,20 @@ return {
       },
     },
   },
+  -- 2026-12-21 미쿠: Rust 포맷은 rust-analyzer(stable rustfmt) 대신 conform으로 `rustfmt +nightly`.
+  -- 전역 ~/.config/rustfmt/rustfmt.toml의 empty_item_single_line = false(빈 함수·impl을 "{" / "}" 두 줄로)는
+  -- 실험용 옵션이라 nightly rustfmt에서만 먹는다. edition은 conform이 Cargo.toml에서 읽는다.
+  -- nightly가 없으면(rustup toolchain 삭제 등) rust-analyzer 포맷으로 돌아간다.
+  {
+    "stevearc/conform.nvim",
+    opts = function(_, opts)
+      opts.formatters_by_ft = opts.formatters_by_ft or {}
+      opts.formatters = opts.formatters or {}
+      local has_nightly = vim.fn.isdirectory(vim.fn.expand("~/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/bin")) == 1
+      if has_nightly then
+        opts.formatters_by_ft.rust = { "rustfmt" }
+        opts.formatters.rustfmt = { options = { nightly = true } }
+      end
+    end,
+  },
 }
