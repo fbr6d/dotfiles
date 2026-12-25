@@ -6,9 +6,10 @@
 --   * linter "gas": runs the real GNU assembler (`as`) on the buffer and shows its
 --     errors/warnings. Unlike asm-lsp (only on save) it also runs when leaving insert
 --     mode, without saving (LazyVim nvim-lint events: BufReadPost, BufWritePost, InsertLeave).
---   * formatter asmfmt (existing tool, installed by Mason; conform.nvim's built-in entry):
---     labels at column 0, instructions indented with a tab, comments aligned.
---     Runs on save (LazyVim autoformat) or with <leader>cf.
+--   * formatter: OFF (2026-12-22 master: "nvim 어셈블리 포맷터 꺼줘").
+--     asmfmt is no longer used and asm buffers are not auto-formatted on save
+--     (also no LSP fallback). asmfmt stays installed by Mason; to turn it back on,
+--     restore asm.lua.bak-nofmt-20261222.
 local function gas_linter()
   local severities = {
     Error = vim.diagnostic.severity.ERROR,
@@ -55,11 +56,19 @@ return {
   },
   {
     "stevearc/conform.nvim",
-    opts = {
-      formatters_by_ft = {
-        asm = { "asmfmt" },
-      },
-    },
+    opts = function(_, opts)
+      opts.formatters_by_ft = opts.formatters_by_ft or {}
+      opts.formatters_by_ft.asm = {} -- no formatter for assembly
+    end,
+    init = function()
+      -- no format on save for assembly buffers (LazyVim autoformat is per-buffer via vim.b.autoformat)
+      vim.api.nvim_create_autocmd("FileType", {
+        pattern = "asm",
+        callback = function()
+          vim.b.autoformat = false
+        end,
+      })
+    end,
   },
   {
     "mason-org/mason.nvim",
