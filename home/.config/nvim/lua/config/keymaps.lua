@@ -47,3 +47,10 @@ vim.keymap.set({ "n", "x" }, "<C-u>", "<C-u>zz", { desc = "Half page up (centere
 -- clipboard, so the same text can be pasted again (2026-12-21 master).
 -- Neovim's visual P does exactly this; p is mapped to it.
 vim.keymap.set("x", "p", "P", { desc = "Paste over selection (keep clipboard)" })
+
+-- <leader>dX: remove every debugger breakpoint in all files at once
+-- (next to <leader>db toggle / <leader>dB condition; 2026-12-23 master)
+vim.keymap.set("n", "<leader>dX", function()
+  require("dap").clear_breakpoints()
+  vim.notify("중단점을 모두 지웠어요")
+end, { desc = "Clear All Breakpoints" })

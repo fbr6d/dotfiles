@@ -507,4 +507,7 @@ return {
 
   -- visual p keeps the clipboard (config/keymaps.lua)
   ["Paste over selection (keep clipboard)"] = "선택 영역에 붙여넣기 (클립보드 유지)",
+
+  -- <leader>dX (config/keymaps.lua)
+  ["Clear All Breakpoints"] = "중단점 모두 지우기",
 }
