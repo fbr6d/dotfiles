@@ -532,7 +532,7 @@ PanelWindow {
             anchor.gravity: Edges.Bottom | Edges.Left
             visible: aiAcc.open
             color: "transparent"
-            implicitWidth: 380
+            implicitWidth: 410   // 12-27 이름 칸 넓힘(380→410)
             implicitHeight: aiCol.implicitHeight + 32
             HyprlandFocusGrab {
                 windows: [aiPanel]
@@ -549,7 +549,7 @@ PanelWindow {
                     width: parent.width - 36
                     spacing: 8
                     Text {
-                        text: "AI 사용량 · 주간"
+                        text: "AI 사용량"
                         color: Theme.text
                         font.family: Theme.font; font.pixelSize: 14; font.weight: Font.Bold
                     }
@@ -579,49 +579,79 @@ PanelWindow {
                                     id: accRow
                                     required property var modelData
                                     readonly property var pct: modelData.pct
+                                    // Claude 5시간(세션) 칸 (12-27 마스터 '세션 사용량도 보여줘'), Codex는 API가 주간만 줌
+                                    readonly property var spct: modelData.session_pct === undefined ? null : modelData.session_pct
+                                    function lvOf(p) {
+                                        return p === null ? Theme.dim : p < 30 ? "#a6e3a1" : p < 60 ? "#89b4fa" : p < 85 ? "#fab387" : Theme.red
+                                    }
                                     readonly property color lv: modelData.level === "green" ? "#a6e3a1"
                                                               : modelData.level === "blue" ? "#89b4fa"
                                                               : modelData.level === "peach" ? "#fab387"
                                                               : modelData.level === "red" ? Theme.red : Theme.dim
-                                    width: aiCol.width; height: 20
+                                    // 이름 칸 120px (12-27: wormwordwork 같은 긴 이름이 막대와 겹쳤음), 넘치면 … 처리
+                                    readonly property int barX: 134
+                                    width: aiCol.width; height: spct === null ? 20 : 46
                                     Rectangle {   // 지금 쓰는 계정 표시
                                         visible: accRow.modelData.active
-                                        x: 0; anchors.verticalCenter: parent.verticalCenter
+                                        x: 0; y: 6.5
                                         width: 7; height: 7; radius: 3.5
                                         color: "#a6e3a1"
                                     }
                                     Text {
-                                        x: 14; anchors.verticalCenter: parent.verticalCenter
+                                        x: 14; y: 0; height: 20
+                                        width: accRow.barX - 14 - 10
+                                        elide: Text.ElideRight
+                                        verticalAlignment: Text.AlignVCenter
                                         text: accRow.modelData.name
                                         color: accRow.modelData.active ? Theme.text : Theme.dim
                                         font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold
                                     }
-                                    Rectangle {   // 길이 고정 홈 + 남은 양
-                                        x: 102; anchors.verticalCenter: parent.verticalCenter
-                                        width: 60; height: 6; radius: 3
-                                        color: Theme.raised
-                                        Rectangle {
-                                            readonly property real rest: accRow.pct === null ? 0 : 60 * Math.max(0, 100 - accRow.pct) / 100
-                                            visible: rest >= 1
-                                            width: Math.max(6, rest); height: 6; radius: 3
-                                            color: accRow.lv
+                                    Repeater {   // 0번 줄 = 주간, 1번 줄 = 세션(있을 때만)
+                                        model: accRow.spct === null ? 1 : 2
+                                        Item {
+                                            id: line
+                                            required property int index
+                                            readonly property bool ses: index === 1
+                                            readonly property var p: ses ? accRow.spct : accRow.pct
+                                            readonly property color c: ses ? accRow.lvOf(accRow.spct) : accRow.lv
+                                            x: 0; y: ses ? 26 : 0
+                                            width: accRow.width; height: 20
+                                            Text {   // 세션 줄 이름 칸
+                                                visible: line.ses
+                                                x: 14; anchors.verticalCenter: parent.verticalCenter
+                                                text: "5시간 세션"
+                                                color: Theme.dim
+                                                font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold
+                                            }
+                                            Rectangle {   // 길이 고정 홈 + 남은 양
+                                                x: accRow.barX; anchors.verticalCenter: parent.verticalCenter
+                                                width: 60; height: 6; radius: 3
+                                                color: Theme.raised
+                                                Rectangle {
+                                                    readonly property real rest: line.p === null ? 0 : 60 * Math.max(0, 100 - line.p) / 100
+                                                    visible: rest >= 1
+                                                    width: Math.max(6, rest); height: 6; radius: 3
+                                                    color: line.c
+                                                }
+                                            }
+                                            Text {
+                                                x: accRow.barX + 70; anchors.verticalCenter: parent.verticalCenter
+                                                text: line.p === null ? "?" : line.p + "%"
+                                                color: line.p === null ? Theme.dim : line.c
+                                                font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Bold
+                                                font.features: { "tnum": 1 }
+                                            }
+                                            Text {
+                                                x: accRow.barX + 120; anchors.verticalCenter: parent.verticalCenter
+                                                width: parent.width - x
+                                                elide: Text.ElideRight
+                                                text: line.ses ? (accRow.modelData.session_left || "")
+                                                               : accRow.modelData.left + (accRow.modelData.note ? " · " + accRow.modelData.note : "")
+                                                color: Theme.dim
+                                                font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold
+                                                font.features: { "tnum": 1 }
+                                            }
                                         }
-                                    }
-                                    Text {
-                                        x: 172; anchors.verticalCenter: parent.verticalCenter
-                                        text: accRow.pct === null ? "?" : accRow.pct + "%"
-                                        color: accRow.pct === null ? Theme.dim : accRow.lv
-                                        font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Bold
-                                        font.features: { "tnum": 1 }
-                                    }
-                                    Text {
-                                        x: 222; anchors.verticalCenter: parent.verticalCenter
-                                        width: parent.width - 222
-                                        elide: Text.ElideRight
-                                        text: accRow.modelData.left + (accRow.modelData.note ? " · " + accRow.modelData.note : "")
-                                        color: Theme.dim
-                                        font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold
-                                        font.features: { "tnum": 1 }
                                     }
                                 }
                             }

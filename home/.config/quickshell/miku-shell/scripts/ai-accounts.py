@@ -69,6 +69,38 @@ def weekly(snapshot):
     return best
 
 
+def account_uuid(slug, e, cache):
+    """Claude 로그인(credential)이 실제로 어느 계정인지(계정 uuid). 같은 계정에 로그인이 두 번 있으면
+    판에 한 줄로 합치려고 쓴다(2026-12-27). 하루 한 번만 묻고 캐시(cache['who'])에 둔다. 실패하면 None."""
+    if slug != "anthropic":
+        return None
+    who = cache.setdefault("who", {})
+    w = who.get(e.id) or {}
+    if w.get("uuid") and NOW.timestamp() - w.get("at", 0) < 86400:
+        return w["uuid"]
+    try:
+        import urllib.request
+        req = urllib.request.Request("https://api.anthropic.com/api/oauth/profile", headers={
+            "Authorization": "Bearer " + (e.runtime_api_key or ""),
+            "anthropic-beta": "oauth-2025-04-20",
+            "User-Agent": "claude-cli/2.0.0 (external, cli)",
+        })
+        acc = json.load(urllib.request.urlopen(req, timeout=10)).get("account") or {}
+        u = acc.get("uuid")
+        mail = acc.get("email") or acc.get("email_address") or ""
+    except Exception:
+        u, mail = None, ""
+    if u:
+        who[e.id] = {"uuid": u, "at": NOW.timestamp(), "name": mail.split("@")[0] if mail else ""}
+        return u
+    return w.get("uuid")  # 묻기 실패면 예전 값이라도
+
+
+def account_name(e, cache):
+    """계정 이메일 @ 앞부분(예: wormholework). 모르면 ''. (12-27: 라벨에 붙인 별명이 실제 계정과 달라 헷갈림)"""
+    return ((cache.get("who") or {}).get(e.id) or {}).get("name") or ""
+
+
 def load_cache():
     try:
         return json.load(open(CACHE))
@@ -98,6 +130,7 @@ def main():
             except Exception:
                 continue
             active_set = False
+            seen = {}  # 계정 uuid → out 안의 줄 번호 (같은 계정 로그인 여러 개 → 한 줄)
             for e in entries:
                 label = e.label or ""
                 name = NAME.get(label, label.split("-")[0] or label)
@@ -147,6 +180,25 @@ def main():
                 if not limited and not full and not active_set and e.last_status != "dead":
                     row["active"] = active_set = True
                 row["level"] = level(row["pct"])
+                uid = account_uuid(slug, e, cache)
+                real = account_name(e, cache)
+                if real:  # Claude는 실제 계정 이메일 이름을 쓴다 (NAME 별명보다 우선)
+                    row["name"] = real
+                if uid and uid in seen:
+                    first = out[seen[uid]]
+                    first["logins"] = first.get("logins", 1) + 1
+                    if real:
+                        first["name"] = real
+                    # 같은 계정이니 숫자도 같다 → 비었거나 'N분 전'(캐시) 값이면 방금 받은 쪽으로 바꾼다
+                    if row.get("pct") is not None and (first.get("pct") is None or (first.get("note") and not row.get("note"))):
+                        for k in ("pct", "left", "level", "note", "session_pct", "session_left"):
+                            if k in row:
+                                first[k] = row[k]
+                    if row["active"]:
+                        first["active"] = True
+                    continue
+                if uid:
+                    seen[uid] = len(out)
                 out.append(row)
     try:
         save_cache(cache)
