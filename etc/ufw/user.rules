@@ -55,6 +55,15 @@
 ### tuple ### allow udp 41641 0.0.0.0/0 any 0.0.0.0/0 in comment=5461696c7363616c6520646972656374
 -A ufw-user-input -p udp --dport 41641 -j ACCEPT
 
+### tuple ### allow tcp 7100:7102 0.0.0.0/0 any 192.168.219.0/24 in comment=4d6f7274616c206950616420416972506c617920544350
+-A ufw-user-input -p tcp -m multiport --dports 7100:7102 -s 192.168.219.0/24 -j ACCEPT
+
+### tuple ### allow udp 7100:7102 0.0.0.0/0 any 192.168.219.0/24 in comment=4d6f7274616c206950616420416972506c617920554450
+-A ufw-user-input -p udp -m multiport --dports 7100:7102 -s 192.168.219.0/24 -j ACCEPT
+
+### tuple ### allow tcp 8765 0.0.0.0/0 any 192.168.219.0/24 in comment=4d6f7274616c206950616420766965776572
+-A ufw-user-input -p tcp --dport 8765 -s 192.168.219.0/24 -j ACCEPT
+
 ### END RULES ###
 
 ### LOGGING ###
