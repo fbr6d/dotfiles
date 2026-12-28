@@ -10,6 +10,7 @@ miku-mahjong-trainer.service
 miku-stt.service
 miku-tts.service
 openrgb-server.service
+org.freedesktop.IBus.session.GNOME.service
 pen-practice.service
 rgb-notify-flash.service
 wireplumber.service
@@ -18,6 +19,8 @@ gnome-keyring-daemon.socket
 p11-kit-server.socket
 pipewire-pulse.socket
 pipewire.socket
+systemd-ptybrokerd.socket
+systemd-storage-fs.socket
 dotfiles-backup-prompt.timer
 hajokku-zip-sync.timer
 miku-calendar-cache.timer
