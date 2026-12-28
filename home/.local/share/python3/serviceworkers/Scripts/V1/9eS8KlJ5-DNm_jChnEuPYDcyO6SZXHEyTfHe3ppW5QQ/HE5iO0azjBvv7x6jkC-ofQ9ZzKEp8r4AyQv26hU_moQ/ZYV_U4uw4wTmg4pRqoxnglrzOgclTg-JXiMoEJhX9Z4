@@ -1,0 +1,6 @@
+'use strict';
+const RUNTIME='jcc-runtime-v1';
+const local=p=>new URL(p,self.registration.scope).href;
+self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(RUNTIME);const manifest=await (await fetch(local('offline.json'),{cache:'reload'})).json();const shell=manifest.files.filter(f=>!f.startsWith('books/')||/\/(book\.css|spacing\.js|index\.json|rules\.json|terms\.json)$/.test(f));await cache.addAll([...new Set(['./','index.html','offline.json',...shell].map(local))]);await self.skipWaiting()})()));
+self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch',event=>{const request=event.request;if(request.method!=='GET'||new URL(request.url).origin!==self.location.origin||!request.url.startsWith(self.registration.scope))return;event.respondWith((async()=>{const cache=await caches.open(RUNTIME);try{const response=await fetch(request);if(response.ok)await cache.put(request,response.clone());return response}catch(error){const found=await caches.match(request,{ignoreSearch:true});if(found)return found;if(request.mode==='navigate'){const shell=await cache.match(local('index.html'));if(shell)return shell}return new Response('이 자료는 아직 내려받지 않았어요. 연결한 뒤 다시 열어 주세요.',{status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}})}})())});
