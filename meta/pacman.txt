@@ -149,6 +149,7 @@ udiskie
 ufw
 umu-launcher
 unzip
+usbmuxd
 vim
 vkmark
 vulkan-radeon
