@@ -9,6 +9,7 @@ miku-ksat-chart.service
 miku-mahjong-trainer.service
 miku-stt.service
 miku-tts.service
+narae-web.service
 openrgb-server.service
 org.freedesktop.IBus.session.GNOME.service
 pen-practice.service
