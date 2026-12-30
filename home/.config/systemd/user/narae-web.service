@@ -3,7 +3,7 @@ Description=Narae 안내서 아이패드 웹앱 (정적 파일, 127.0.0.1:8771, 
 After=network-online.target
 
 [Service]
-ExecStart=/usr/bin/python3 -B -m http.server --bind 127.0.0.1 8771 -d /home/leejaeik/.local/share/miku/narae-web
+ExecStart=/usr/bin/python3 -B /home/leejaeik/.local/share/miku/narae-book/tools/serve.py 8771 /home/leejaeik/.local/share/miku/narae-web
 Restart=on-failure
 RestartSec=5
 MemoryMax=200M
