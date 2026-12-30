@@ -1,0 +1,46 @@
+#!/bin/bash
+# kitty 저장 세션 지우기 (2026-12-31 마스터 '지울 수 있는 키를 만들어줘')
+# kitty.conf의 Ctrl+Alt+D가 이 스크립트를 overlay 창으로 띄운다.
+#   ↑↓ 고르기 · Tab 여러 개 고르기 · Enter 지우기(한 번 더 확인) · Esc 취소
+# 지운 파일은 휴지통(gio trash)으로 가서 되살릴 수 있다.
+# nvim 안 상태(~/.local/state/nvim/sessions/)는 건드리지 않는다.
+DIR="$HOME/.config/kitty/sessions"
+shopt -s nullglob
+files=("$DIR"/*.kitty-session)
+if [ ${#files[@]} -eq 0 ]; then
+  echo "저장된 kitty 세션이 없어요."
+  read -r -t 3 -n 1
+  exit 0
+fi
+
+list() {
+  for f in "${files[@]}"; do
+    printf '%s\t%s\t%s\n' "$(stat -c %Y "$f")" "$(date -d @"$(stat -c %Y "$f")" '+%m-%d %H:%M')" "$(basename "$f" .kitty-session)"
+  done | sort -rn | cut -f2-
+}
+
+picked=$(list | fzf --multi --layout=reverse --delimiter=$'\t' --with-nth=1,2 --tabstop=14 \
+  --prompt='지울 세션 > ' \
+  --header='Enter 지우기 · Tab 여러 개 고르기 · Esc 취소' \
+  --preview="grep -E '^(new_tab|cd|launch|layout)' \"$DIR/{2}.kitty-session\" | sed -E 's/--[a-z-]+=[^ ]+ //g' | cut -c1-80" \
+  --preview-window='down,50%' | cut -f2)
+[ -z "$picked" ] && exit 0
+
+echo
+echo "이 세션을 지울까요? (휴지통으로 가요)"
+while IFS= read -r n; do echo "  · $n"; done <<< "$picked"
+read -r -n 1 -p "y = 지우기, 다른 키 = 취소 : " ans
+echo
+if [ "$ans" != "y" ] && [ "$ans" != "Y" ]; then
+  echo "취소했어요."
+  sleep 0.8
+  exit 0
+fi
+while IFS= read -r n; do
+  if gio trash "$DIR/$n.kitty-session" 2>/dev/null; then
+    echo "지웠어요: $n"
+  else
+    echo "못 지웠어요: $n"
+  fi
+done <<< "$picked"
+sleep 1
