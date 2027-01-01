@@ -152,7 +152,9 @@ def main():
                     got = weekly(snap) if snap else None
                     if got:
                         reset = got[1].timestamp() if got[1] else None
-                        ses = session_win(snap)
+                        # 5시간 칸은 Claude만. Codex는 창이 하나뿐일 때 Hermes가 'Session'이라 붙여서(무료 요금제의 월 한도 등)
+                        # 같은 값이 주간·5시간 두 줄로 나왔다 (2027-01-02)
+                        ses = session_win(snap) if slug == "anthropic" else None
                         cache[key] = {"pct": got[0], "reset": reset, "at": now,
                                       "s_pct": ses[0] if ses else None,
                                       "s_reset": ses[1].timestamp() if ses and ses[1] else None}
